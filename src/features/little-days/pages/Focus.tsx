@@ -8,6 +8,7 @@ import { RecordTypeChoices } from "../components/records/RecordTypeChoices";
 import { Log } from "../components/records/Log";
 import { LogTools } from "../components/records/LogTools";
 import { useApp } from "../hooks/useApp";
+import { RecordAssistant } from "../ai/RecordAssistant";
 
 export default function Focus() {
   const { tr } = useI18n();
@@ -16,6 +17,7 @@ export default function Focus() {
     <Shell>
       {a.page === "Today" ? (
         <div className="journal">
+          <RecordAssistant />
           <section
             className="quick-records"
             aria-label={tr("Quick add a record")}

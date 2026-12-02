@@ -33,7 +33,7 @@ export function RecordForm({
   inline?: boolean;
   focusContent?: boolean;
   defaultTime?: Date;
-  draft?: Pick<CareRecord, "values" | "time" | "source">;
+  draft?: Pick<CareRecord, "values" | "time" | "source"> & { note?: string };
   onComplete?: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -50,7 +50,7 @@ export function RecordForm({
     [typeId, setTypeId] = useState(initialType.id),
     [values, setValues] = useState<Values>(record?.values || draft?.values || {}),
     [time, setTime] = useState(() => record?.time || draft?.time || localDateTime(defaultTime)),
-    [note, setNote] = useState(record?.note || "");
+    [note, setNote] = useState(record?.note || draft?.note || "");
   useEffect(() => {
     if (defaultTime && !record) setTime(localDateTime(defaultTime));
   }, [defaultTime, record]);
@@ -106,7 +106,7 @@ export function RecordForm({
         }
       }}
     >
-      {type.id === "feed" && !record && (
+      {type.id === "feed" && !record && !draft && (
         <div className="nursing-entry">
           <NursingSymbol />
           <div>
@@ -212,7 +212,7 @@ export function RecordForm({
           placeholder={tr("Anything you’d like to remember")}
         />
       </label>
-      {type.fields.some((f) => f.kind === "timer") && !record && (
+      {type.fields.some((f) => f.kind === "timer") && !record && !draft && (
         <div className="timer-option">
           <p>{tr("Happening right now?")}</p>
           <Button

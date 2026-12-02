@@ -37,3 +37,37 @@
   .record-timeline .record-content { transition: none; }
   .record-timeline .record-content:active, .quick-records button:active { transform: none; }
 }
+
+/* AI entry: in-place composer on Today (prototype variant 「首页就地」). */
+.record-assistant {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--care-line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+  min-width: 0;
+}
+.record-assistant .assistant-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.record-assistant .assistant-head > div { min-width: 0; }
+.record-assistant .assistant-head span { color: var(--care-text); font-size: 14px; }
+.record-assistant h2, .record-assistant h3 { margin: 0; }
+.record-assistant .assistant-badge {
+  display: grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 15%, var(--card));
+}
+.assistant-composer { display: grid; gap: 6px; }
+.assistant-composer label { font-size: 14px; color: var(--care-text); }
+.assistant-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.assistant-actions > button { min-height: 44px; }
+.assistant-samples { margin-top: 10px; }
+.assistant-samples summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; }
+.assistant-samples > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.assistant-samples > div > button { min-height: 44px; font-size: 14px; }
+.assistant-status { margin-top: 8px; font-size: 14px; color: var(--care-text); }
+.assistant-status.error { color: var(--foreground); border-inline-start: 3px solid var(--destructive); padding-inline-start: 8px; }
+.assistant-draft {
+  margin-top: 14px; padding: 14px;
+  border: 1px solid var(--care-line); border-radius: 14px; background: var(--card);
+}
+.assistant-hint { margin: 0 0 8px; font-size: 14px; color: var(--care-text); }

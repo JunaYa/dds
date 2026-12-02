@@ -143,6 +143,17 @@ export function useWorkspaceState() {
       type.fields.some(
         (field) => field.id === "times" && isBuiltinField(type, field),
       );
+    const requestId = record.source?.data.requestId;
+    if (
+      !record.id &&
+      typeof requestId === "string" &&
+      current.current?.records.some(
+        (r) => r.source?.format === record.source?.format && r.source?.data.requestId === requestId,
+      )
+    ) {
+      if (closeModal) setModal(null);
+      return true;
+    }
     const saved = {
       ...record,
       values: countOnce ? { ...record.values, times: 1 } : record.values,
