@@ -136,6 +136,64 @@ it("reports a denied microphone", () => {
   setup(); mount();
   fireEvent.click(screen.getByRole("button", { name: "Voice input" }));
   act(() => { instances[0].onerror?.({ error: "not-allowed" }); instances[0].onend?.(); });
-  expect(screen.getByRole("alert")).toHaveTextContent("Microphone access is off.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Microphone or speech recognition access is off.");
   expect(screen.getByRole("button", { name: "Voice input" })).toHaveAttribute("aria-pressed", "false");
+});
+
+it("leaves recording when a recognizer rejects access without sending an end event", () => {
+  let fail: ((event: { error: string }) => void) | null = null;
+  vi.stubGlobal("webkitSpeechRecognition", class {
+    onerror: typeof fail = null;
+    start() { fail = this.onerror; }
+    stop() {}
+    abort() {}
+  });
+  setup(); mount();
+  fireEvent.click(screen.getByRole("button", { name: "Voice input" }));
+  act(() => fail?.({ error: "not-allowed" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Microphone or speech recognition access is off.");
+  expect(screen.getByRole("button", { name: "Voice input" })).toBeEnabled();
+});
+
+it("finishes a silent recognizer after the stop callback times out", () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("webkitSpeechRecognition", class {
+      start() {}
+      stop() {}
+      abort() {}
+    });
+    setup(); mount();
+    fireEvent.click(screen.getByRole("button", { name: "Voice input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish voice input" }));
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByRole("alert")).toHaveTextContent("Didn’t catch anything.");
+    expect(screen.getByRole("button", { name: "Voice input" })).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("uses iOS dictation and shows the final text after stopping", async () => {
+  const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+  let resolveTranscript!: (value: { text: string }) => void;
+  const transcript = new Promise<{ text: string }>((resolve) => { resolveTranscript = resolve; });
+  const invoke = vi.fn((command: string) => command.endsWith("|startDictation") ? transcript : Promise.resolve());
+  vi.stubGlobal("isTauri", true);
+  vi.stubGlobal("__TAURI_INTERNALS__", { invoke, transformCallback: () => 1 });
+  try {
+    setup(); mount();
+    fireEvent.click(screen.getByRole("button", { name: "Voice input" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Waiting for microphone access");
+    const start = invoke.mock.calls.find(([command]) => command.endsWith("|startDictation"));
+    expect(start).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Finish voice input" }));
+    expect(invoke).toHaveBeenCalledWith("plugin:native-navigation|stopDictation", { id: expect.any(String) }, undefined);
+    expect(screen.getByRole("status")).toHaveTextContent("Finishing voice input");
+    await act(async () => resolveTranscript({ text: "Drank 120 mL" }));
+    expect(screen.getByLabelText("What happened?")).toHaveValue("Drank 120 mL");
+    expect(screen.getByRole("button", { name: "Voice input" })).toBeEnabled();
+  } finally {
+    agent.mockRestore();
+  }
 });

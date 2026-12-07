@@ -13,6 +13,6 @@
   <key>NSPhotoLibraryUsageDescription</key>
   <string>选择照片作为记录附件，或识别照片中的事件信息。</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>拍摄带声音的视频，保存为记录附件。</string>
+  <string>录制语音来填写护理记录，或拍摄带声音的视频。</string>
 </dict>
 </plist>

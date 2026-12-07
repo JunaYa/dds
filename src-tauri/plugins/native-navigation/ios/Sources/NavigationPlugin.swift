@@ -249,6 +249,29 @@ private final class GlassNavigation: UIVisualEffectView {
 }
 
 class NavigationPlugin: Plugin {
+    private let dictation = RecordDictation()
+
+    @objc func startDictation(_ invoke: Invoke) throws {
+        let options = try invoke.parseArgs(RecordDictation.Options.self)
+        DispatchQueue.main.async { self.dictation.start(options, invoke: invoke) }
+    }
+
+    @objc func stopDictation(_ invoke: Invoke) throws {
+        let options = try invoke.parseArgs(RecordDictation.SessionOptions.self)
+        DispatchQueue.main.async {
+            self.dictation.stop(options.id)
+            invoke.resolve()
+        }
+    }
+
+    @objc func cancelDictation(_ invoke: Invoke) throws {
+        let options = try invoke.parseArgs(RecordDictation.SessionOptions.self)
+        DispatchQueue.main.async {
+            self.dictation.cancel(options.id)
+            invoke.resolve()
+        }
+    }
+
     @objc func updateWidgetSnapshot(_ invoke: Invoke) throws {
         let snapshot = try invoke.parseArgs(RecentRecordSnapshot.self)
         let encoder = JSONEncoder()

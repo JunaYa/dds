@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@vita/ui/button";
 import { Textarea } from "@vita/ui/textarea";
+import { isIosApp } from "../components/layout/ios-platform";
 import { Icon } from "../components/common/Icon";
 import { RecordForm } from "../components/records/RecordForm";
 import { RecordTypeIcon } from "../components/records/RecordTypeIcon";
@@ -37,7 +38,7 @@ const UNSUPPORTED: Record<string, string> = {
   "future-time": "That time hasn’t happened yet. Check the time and try again.",
 };
 const SPEECH_FAILURE: Record<SpeechFailure, string> = {
-  denied: "Microphone access is off. Allow it in system settings, or type instead.",
+  denied: "Microphone or speech recognition access is off. Allow it in system settings, or type instead.",
   "no-speech": "Didn’t catch anything. Try again or type instead.",
   network: "Voice input needs a connection. Try again or type instead.",
   failed: "Voice input stopped. Try again or type instead.",
@@ -113,7 +114,10 @@ export function RecordAssistant() {
       return;
     }
     const before = text.trim();
+    const native = isIosApp();
     const session = startDictation(SPEECH_LANG[locale], {
+      onStart: () => setStatus({ key: "Listening… Tap again to finish." }),
+      onFinishing: () => setStatus({ key: "Finishing voice input…" }),
       onTranscript: (transcript) => setText(before ? `${before} ${transcript}` : transcript),
       onEnd: (failure) => {
         dictation.current = null;
@@ -132,7 +136,7 @@ export function RecordAssistant() {
     dictation.current = session;
     setPending(null);
     setListening(true);
-    setStatus({ key: "Listening… Tap again to finish." });
+    setStatus({ key: native ? "Waiting for microphone access…" : "Listening… Tap again to finish." });
   }
 
   const outcome = pending?.outcome;

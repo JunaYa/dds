@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-dictation"
+description = "Request iOS microphone and speech authorization and transcribe a short recording."
+commands.allow = ["startDictation", "stopDictation", "cancelDictation"]
