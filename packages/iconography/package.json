@@ -16,11 +16,11 @@
     "src"
   ],
   "dependencies": {
-    "@iconify/react": "^6.0.4",
+    "@iconify/react": "^6.0.5",
     "@vita/brand": "workspace:*",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.72.0",
-    "tailwind-merge": "^3.7.0"
+    "lucide-react": "^1.88.0",
+    "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
     "react": ">=19"
