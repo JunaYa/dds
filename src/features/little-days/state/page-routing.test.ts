@@ -4,7 +4,7 @@ import { pageFromHash, usePageRoute } from "./page-routing";
 
 it("opens profile child routes directly and falls back for unknown routes", () => {
   expect(pageFromHash("#/profile/backup")).toBe("Backup");
-  expect(pageFromHash("#/unknown")).toBe("Today");
+  expect(pageFromHash("#/unknown")).toBe("Records");
   window.history.replaceState(null, "", "#/profile/appearance");
   const { result } = renderHook(usePageRoute);
   expect(result.current[0]).toBe("Appearance");

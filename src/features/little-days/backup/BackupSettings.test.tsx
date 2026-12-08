@@ -55,7 +55,6 @@ it("displays imported records and preserves photos and source metadata when edit
   data.records[0].source = { format: "calibaby", data: { original: "kept" } };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   render(<App />);
-  fireEvent.click(screen.getAllByRole("button", { name: "Records", exact: true })[0]);
   expect(screen.getByText("120 mL")).toBeInTheDocument();
   expect(screen.getByAltText("Record photo")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Edit Feeding at 10:00" }));

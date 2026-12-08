@@ -1,6 +1,6 @@
 import { type CareRecord, type RecordType, type Supply } from "../domain/model";
 
-export type Page = "Today" | "Records" | "Analysis" | "My" | "Supplies" | "Record types" | "Settings" | "Appearance" | "Interaction" | "Backup" | "Storage" | "Cloud";
+export type Page = "Records" | "Analysis" | "My" | "Supplies" | "Record types" | "Settings" | "Appearance" | "Interaction" | "Backup" | "Storage" | "Cloud";
 export type Modal =
   | {
       kind: "record";

@@ -32,7 +32,7 @@ function Workspace() {
         <Button
           unstyled
           className="settings-back"
-          onClick={() => setPage("Today")}
+          onClick={() => setPage("Records")}
         >
           {tr("← Back")}
         </Button>

@@ -20,17 +20,17 @@ afterEach(() => { delete window.__DDS_NATIVE_NAVIGATION__; });
 it("synchronizes native selection, labels, modal visibility and cleanup", async () => {
   const navigate = vi.fn();
   const { result, rerender, unmount } = renderHook(({ blocked, titles, theme }) =>
-    useSystemTabs("Today", titles, blocked, navigate, theme), {
-    initialProps: { blocked: false, titles: ["Today", "Records", "Analysis", "Profile"], theme: "light" as "light" | "dark" },
+    useSystemTabs("Records", titles, blocked, navigate, theme), {
+    initialProps: { blocked: false, titles: ["Records", "Analysis", "Profile"], theme: "light" as "light" | "dark" },
   });
   await waitFor(() => expect(result.current).toBe(true));
   act(() => native.channel!.onmessage({ page: "Analysis" }));
   expect(navigate).toHaveBeenCalledWith("Analysis");
   act(() => native.channel!.onmessage({ page: "invalid" }));
   expect(navigate).toHaveBeenCalledTimes(1);
-  rerender({ blocked: true, titles: ["随记", "分析", "我的"], theme: "dark" });
+  rerender({ blocked: true, titles: ["记录", "分析", "我的"], theme: "dark" });
   await waitFor(() => expect(native.invoke).toHaveBeenCalledWith(
-    "plugin:native-navigation|updateTabs", expect.objectContaining({ visible: false, titles: ["随记", "分析", "我的"], theme: "dark" })));
+    "plugin:native-navigation|updateTabs", expect.objectContaining({ visible: false, titles: ["记录", "分析", "我的"], theme: "dark" })));
   act(() => native.channel!.onmessage({ page: "My" }));
   expect(navigate).toHaveBeenCalledTimes(1);
   unmount();
@@ -39,7 +39,7 @@ it("synchronizes native selection, labels, modal visibility and cleanup", async 
 
 it("retains web navigation on unsupported systems", async () => {
   native.invoke.mockResolvedValue({ supported: false });
-  const { result } = renderHook(() => useSystemTabs("Today", ["Home", "Analysis", "Profile"], false, vi.fn()));
+  const { result } = renderHook(() => useSystemTabs("Records", ["Records", "Analysis", "Profile"], false, vi.fn()));
   await act(async () => {});
   expect(result.current).toBe(false);
   expect(native.invoke).not.toHaveBeenCalledWith("plugin:native-navigation|updateTabs", expect.anything());
@@ -48,7 +48,7 @@ it("retains web navigation on unsupported systems", async () => {
 it("detaches when unmounted during attachment", async () => {
   let finish!: (value: { supported: boolean }) => void;
   native.invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-  const { unmount } = renderHook(() => useSystemTabs("Today", ["Home", "Analysis", "Profile"], false, vi.fn()));
+  const { unmount } = renderHook(() => useSystemTabs("Records", ["Records", "Analysis", "Profile"], false, vi.fn()));
   unmount();
   await act(async () => { finish({ supported: true }); });
   expect(native.invoke).toHaveBeenCalledWith("plugin:native-navigation|detach", expect.anything());
@@ -58,7 +58,7 @@ it("restores web navigation and detaches if native synchronization fails", async
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   native.invoke.mockImplementation((name: string) => name.endsWith("updateTabs")
     ? Promise.reject(new Error("Bridge unavailable")) : Promise.resolve({ supported: true }));
-  const { result } = renderHook(() => useSystemTabs("Today", ["Home", "Analysis", "Profile"], false, vi.fn()));
+  const { result } = renderHook(() => useSystemTabs("Records", ["Records", "Analysis", "Profile"], false, vi.fn()));
   await waitFor(() => expect(native.invoke).toHaveBeenCalledWith("plugin:native-navigation|detach", expect.anything()));
   expect(result.current).toBe(false);
   warning.mockRestore();
@@ -69,7 +69,7 @@ it("routes the native add action without switching tabs and ignores it while blo
   const navigate = vi.fn();
   const add = vi.fn();
   const { rerender, unmount } = renderHook(({ blocked }) =>
-    useSystemTabs("My", ["Home", "Analysis", "Profile"], blocked, navigate, "dark", {
+    useSystemTabs("My", ["Records", "Analysis", "Profile"], blocked, navigate, "dark", {
       title: "记一笔", onAdd: add,
     }), { initialProps: { blocked: false } });
   await waitFor(() => expect(native.invoke).toHaveBeenCalledWith(

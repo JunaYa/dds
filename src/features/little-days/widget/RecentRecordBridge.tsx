@@ -33,7 +33,7 @@ export function RecentRecordBridge() {
     const type = app.types.find(item => item.id === request.type);
     if (!type || !child || !app.children.some(item => item.id === child)) return true;
     if (child !== app.child && !app.setChild(child)) return false;
-    app.setPage("Today");
+    app.setPage("Records");
     app.setModal({ kind: "record", type, child, record: null });
     return true;
   });

@@ -1,6 +1,6 @@
 import { useOpenOverlay } from "./use-open-overlay";
 import { isProfileDetail } from "../../state/page-routing";
-import { useContext, useLayoutEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "@vita/ui/sheet";
 import { type RecordType } from "../../domain/model";
 import { RecordTypeChoices } from "../records/RecordTypeChoices";
@@ -14,21 +14,18 @@ import { useI18n } from "../../i18n/useI18n";
 import { useSystemTabs } from "./use-system-tabs";
 
 const tabs = [
-  { page: "Today", label: "Today", icon: Icons.home },
   { page: "Records", label: "Records", icon: Icons.list },
   { page: "Analysis", label: "Analysis", icon: Icons.barChart3 },
   { page: "My", label: "Profile", icon: Icons.user },
 ] as const;
 
-export function IosNavigation({ capturing: choosing, onCapturingChange: setChoosing }: {
-  capturing: boolean;
-  onCapturingChange: (open: boolean) => void;
-}) {
+export function IosNavigation() {
   const { tr } = useI18n();
   const theme = useContext(ThemeContext)?.resolved;
   const { page, setPage, modal, nursingOpen, openRecord } = useApp();
+  const [choosing, setChoosing] = useState(false);
   const pending = useRef<RecordType | null>(null);
-  const selected = page === "Today" || page === "Records" || page === "Analysis" ? page : "My";
+  const selected = page === "Records" || page === "Analysis" ? page : "My";
   const overlayOpen = useOpenOverlay();
   const blocked = overlayOpen || isProfileDetail(page) || modal !== null || nursingOpen || choosing || pending.current !== null;
   useLayoutEffect(() => {

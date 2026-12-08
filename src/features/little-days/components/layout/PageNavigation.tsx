@@ -5,7 +5,6 @@ import type { Page } from "../../state/workspace-types";
 import { Icon } from "../common/Icon";
 
 const pages: { page: Page; icon: string }[] = [
-  { page: "Today", icon: "book" },
   { page: "Records", icon: "list" },
   { page: "Supplies", icon: "box" },
   { page: "Record types", icon: "spark" },

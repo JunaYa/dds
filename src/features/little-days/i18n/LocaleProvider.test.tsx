@@ -73,7 +73,7 @@ it("saves canonical choice values in Chinese and preserves records when switchin
   saveWorkspace(data, null);
   localStorage.setItem(LOCALE_KEY, "zh-CN");
   render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "喂养", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "＋ 添加记录" }));
   fireEvent.click(screen.getByRole("radio", { name: "瓶喂", exact: true }));
   fireEvent.change(screen.getByLabelText("照护备注"), {
     target: { value: "Milk / 牛奶" },
@@ -90,7 +90,7 @@ it("saves canonical choice values in Chinese and preserves records when switchin
   expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
   fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
   fireEvent.click(
-    screen.getAllByRole("button", { name: "Today", exact: true })[0],
+    screen.getAllByRole("button", { name: "Records", exact: true })[0],
   );
   expect(screen.getByText("Milk / 牛奶")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /^Edit Feeding/ }));

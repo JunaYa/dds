@@ -2,8 +2,8 @@ import { feedback } from "../../haptics/feedback";
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type SystemTab = "Today" | "Records" | "Analysis" | "My";
-const systemTabs: readonly string[] = ["Today", "Records", "Analysis", "My"];
+export type SystemTab = "Records" | "Analysis" | "My";
+const systemTabs: readonly string[] = ["Records", "Analysis", "My"];
 const command = "plugin:native-navigation|";
 type RecordAction = { title: string; onAdd: () => void };
 

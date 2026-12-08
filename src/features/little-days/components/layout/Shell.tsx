@@ -1,6 +1,6 @@
 import { isProfileDetail } from "../../state/page-routing";
 import { useI18n } from "../../i18n/useI18n";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Toast } from "@vita/ui/toast";
 import { Button } from "@vita/ui/button";
 import { PageElasticity } from "@vita/ui/page-elasticity";
@@ -16,17 +16,14 @@ import { SessionBanner } from "../timers/SessionBanner";
 import { ProfileDetailModal } from "../dialogs/ProfileDetailModal";
 import { IosNavigation } from "./IosNavigation";
 import { isIosApp } from "./ios-platform";
-import { RecordCaptureContext } from "./record-capture";
 
 export function Shell({ children }: { children: ReactNode }) {
   const { tr, locale } = useI18n();
   const a = useApp();
   const ios = isIosApp();
   const page = isProfileDetail(a.page) ? "My" : a.page;
-  const [capturing, setCapturing] = useState(false);
   if (!a.activeChild) return null;
   return (
-    <RecordCaptureContext.Provider value={ios ? () => setCapturing(true) : null}>
     <div className={ios ? "ios-workspace" : undefined}>
       <PageElasticity enabled={!a.modal && !a.nursingOpen && !isProfileDetail(a.page)} resetKey={`${page}:${a.child}`}>
       <div className="app-frame">
@@ -69,10 +66,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 })}
               </div>
               <p>
-                {page === "Today"
-                  ? tr(a.activeChild.caption)
-                  : page === "Records"
-                    ? tr("Every record, easy to find and correct.")
+                {page === "Records"
+                  ? tr("Every record, easy to find and correct.")
                   : page === "Analysis"
                     ? tr("A look at your baby's recent days.")
                     : page === "My"
@@ -86,7 +81,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       : tr("Choose what matters. Build a record that fits.")}
               </p>
             </div>
-            {page === "Today" ? (
+            {page === "Records" ? (
               <Button
                 className="primary home-add-record"
                 onClick={() => a.openRecord(a.types[0])}
@@ -124,8 +119,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <ProfileDetailModal />
       <NursingMiniBar />
       <NursingTimer />
-      {ios && <IosNavigation capturing={capturing} onCapturingChange={setCapturing} />}
+      {ios && <IosNavigation />}
     </div>
-    </RecordCaptureContext.Provider>
   );
 }

@@ -60,7 +60,7 @@ final class TabChecks: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "com.dds.app")
         app.launchEnvironment["DDS_UI_TEST_LONG_PAGE"] = "1"
         app.launch()
-        let home = app.buttons["little-days.tab.Today"]
+        let home = app.buttons["little-days.tab.Records"]
         XCTAssertTrue(home.waitForExistence(timeout: 20), app.debugDescription)
         let analysis = app.buttons["little-days.tab.Analysis"]
         analysis.tap()

@@ -43,11 +43,11 @@ beforeEach(() => {
   saveWorkspace(data, null);
 });
 
-it("provides four iOS destinations and opens management in a modal", async () => {
+it("provides three iOS destinations and opens management in a modal", async () => {
   localStorage.setItem(LOCALE_KEY, "zh-CN");
   render(<App />);
   const nav = within(screen.getByRole("navigation", { name: "主导航" }));
-  expect(nav.getAllByRole("button").map(button => button.textContent)).toEqual(["今天", "记录", "分析", "我的"]);
+  expect(nav.getAllByRole("button").map(button => button.textContent)).toEqual(["记录", "分析", "我的"]);
   expect(screen.queryByRole("button", { name: "打开导航" })).not.toBeInTheDocument();
   fireEvent.click(nav.getByRole("button", { name: "分析", exact: true }));
   expect(screen.getByText("回顾宝宝最近的日常记录。")).toBeInTheDocument();
@@ -59,7 +59,7 @@ it("provides four iOS destinations and opens management in a modal", async () =>
   fireEvent.click(screen.getByRole("button", { name: "关闭弹框" }));
   await screen.findByRole("navigation", { name: "主导航" });
   expect(screen.getByRole("heading", { name: "记录管理" })).toBeInTheDocument();
-  fireEvent.click(nav.getByRole("button", { name: "今天" }));
+  fireEvent.click(nav.getByRole("button", { name: "记录" }));
   expect(screen.getByText("120 mL")).toBeInTheDocument();
 });
 
@@ -103,12 +103,12 @@ it("preserves the shared profile and scrolls after the destination has rendered"
     titlesAtScroll.push(screen.getByRole("navigation", { name: "Main navigation" }).querySelector('[aria-current="page"]')?.textContent ?? "");
   });
   const nav = within(screen.getByRole("navigation", { name: "Main navigation" }));
-  for (const destination of ["Records", "Analysis", "Profile", "Today"]) {
+  for (const destination of ["Analysis", "Profile", "Records"]) {
     fireEvent.click(nav.getByRole("button", { name: destination, exact: true }));
     expect(container.querySelector(".ios-profile")).toBe(profile);
     expect(screen.getByLabelText("Child", { exact: true })).toBe(picker);
   }
-  expect(titlesAtScroll).toEqual(["Records", "Analysis", "Profile", "Today"]);
+  expect(titlesAtScroll).toEqual(["Analysis", "Profile", "Records"]);
 });
 
 
@@ -190,29 +190,15 @@ it("blocks native tabs for the independently opened player and restores them aft
   await waitFor(() => expect(platform.blocked).toBe(false));
 });
 
-it("moves AI entry into the capture panel on iOS and closes the panel after saving", async () => {
+it("saves via AI entry in the capture panel on iOS and closes the panel after saving", async () => {
+  platform.native = true;
   render(<App />);
-  expect(screen.queryByLabelText("What happened?")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /AI entry/ }));
+  act(() => platform.add());
   const panel = within(await screen.findByRole("dialog", { name: "Capture a little moment" }));
   expect(panel.getByRole("button", { name: "Feeding", exact: true })).toBeInTheDocument();
   fireEvent.change(panel.getByLabelText("What happened?"), { target: { value: "Drank 150 mL" } });
   fireEvent.click(panel.getByRole("button", { name: "Create draft" }));
   fireEvent.click(panel.getByRole("button", { name: "Save record" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Capture a little moment" })).not.toBeInTheDocument());
-  expect(within(screen.getByRole("region", { name: "Today’s records" })).getByText(/150 mL/)).toBeInTheDocument();
-});
-
-it("keeps AI entry inline on Today outside the iOS app", () => {
-  platform.ios = false;
-  render(<App />);
-  expect(screen.getByLabelText("What happened?")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /AI entry/ })).not.toBeInTheDocument();
-});
-
-it("opens the capture panel from More types on iOS", async () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "More types" }));
-  const panel = within(await screen.findByRole("dialog", { name: "Capture a little moment" }));
-  expect(panel.getByRole("button", { name: "Vaccination", exact: true })).toBeInTheDocument();
+  expect(screen.getByText(/150 mL/)).toBeInTheDocument();
 });
