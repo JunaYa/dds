@@ -1,5 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { iconNames, isIconName } from './icons'
+import { Icons, iconNames, isIconName } from './icons'
 import { lineArtAssets, lineArtCatalog } from './line-art'
 import { lineGraphicAssets, lineGraphicCatalog } from './line-graphics'
 import { hasSocialIcon, socialAssets, socialCatalog, socialRegistry } from './social'
@@ -17,6 +19,14 @@ describe('@vita/iconography catalogs', () => {
   it('registers the mail icon for auth verification screens', () => {
     expect(isIconName('mail')).toBe(true)
     expect(iconNames).toContain('mail')
+  })
+
+  it('maps audioLines to the AudioLines waveform icon rather than headphones', () => {
+    const audioLinesMarkup = renderToStaticMarkup(createElement(Icons.audioLines))
+    const headphonesMarkup = renderToStaticMarkup(createElement(Icons.headphones))
+    expect(audioLinesMarkup).toContain('lucide-audio-lines')
+    expect(headphonesMarkup).toContain('lucide-headphones')
+    expect(audioLinesMarkup).not.toBe(headphonesMarkup)
   })
 
   it('prepares every line-art asset by filename stem', () => {

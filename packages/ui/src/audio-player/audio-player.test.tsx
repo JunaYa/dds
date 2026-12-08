@@ -14,8 +14,12 @@ describe("audio controls", () => {
     expect(seek).not.toHaveBeenCalled();
     fireEvent.pointerUp(slider);
     expect(seek).toHaveBeenCalledWith(40);
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    const playButton = screen.getByRole("button", { name: "Pause" });
+    expect(playButton).toHaveAttribute("data-state", "playing");
+    fireEvent.click(playButton);
     expect(props.onPause).toHaveBeenCalledOnce();
+    view.rerender(<AudioControls {...props} playing={false} />);
+    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute("data-state", "paused");
   });
   it("exposes active lyrics without treating lyrics as HTML", () => {
     const seek = vi.fn();
@@ -31,13 +35,29 @@ it("keeps the album entry accessible across playback states and falls back when 
   const props = { artwork: "https://example.com/cover.jpg", label: "Open player", description: "Moon · Playing", onClick: open };
   const view = render(<AlbumButton {...props} status="playing" />);
   const button = screen.getByRole("button", { name: "Open player" });
+  const badge = () => button.querySelector(".album-button-status")!;
   expect(button).toHaveAccessibleDescription("Moon · Playing");
   expect(button).toHaveAttribute("data-state", "playing");
+  expect(badge()).toHaveAttribute("data-icon", "audio-lines");
+  expect(badge().querySelector("svg.lucide-audio-lines")).not.toBeNull();
+  expect(badge().querySelector("svg.lucide-headphones")).toBeNull();
   fireEvent.click(button); expect(open).toHaveBeenCalledOnce();
-  for (const status of ["paused", "buffering", "error", "idle"] as const) {
-    view.rerender(<AlbumButton {...props} status={status} />);
-    expect(button).toHaveAttribute("data-state", status);
-  }
+  view.rerender(<AlbumButton {...props} status="paused" />);
+  expect(button).toHaveAttribute("data-state", "paused");
+  expect(badge()).toHaveAttribute("data-icon", "play");
+  expect(badge().querySelector(".album-button-spinner")).toBeNull();
+  view.rerender(<AlbumButton {...props} status="buffering" />);
+  expect(button).toHaveAttribute("data-state", "buffering");
+  expect(badge()).toHaveAttribute("data-icon", "spinner");
+  expect(badge().querySelector(".album-button-spinner")).not.toBeNull();
+  view.rerender(<AlbumButton {...props} status="error" />);
+  expect(button).toHaveAttribute("data-state", "error");
+  expect(badge()).toHaveAttribute("data-icon", "alert-circle");
+  expect(badge().querySelector("svg.lucide-circle-alert")).not.toBeNull();
+  view.rerender(<AlbumButton {...props} status="idle" />);
+  expect(button).toHaveAttribute("data-state", "idle");
+  expect(badge()).toHaveAttribute("data-icon", "headphones");
+  expect(badge().querySelector("svg.lucide-headphones")).not.toBeNull();
   fireEvent.error(view.container.querySelector("img")!);
   expect(view.container.querySelector("img")).toBeNull();
   view.rerender(<AlbumButton {...props} artwork="https://example.com/new.jpg" status="playing" />);

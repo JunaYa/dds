@@ -29,7 +29,7 @@ export function AudioControls({ title, playing, buffering, position, duration, o
     </div>
     <div className="audio-controls-transport">
       {previous && <Button variant="ghost" size="icon" aria-label={previous.label} title={previous.label} disabled={previous.disabled} onClick={previous.onClick}><Icons.skipBack aria-hidden="true" /></Button>}
-      <Button className="audio-controls-play" type="button" size="icon" aria-label={playing ? labels.pause : labels.play} title={playing ? labels.pause : labels.play} onClick={playing ? onPause : onPlay}>{playing ? <Icons.pause aria-hidden="true" /> : <Icons.play aria-hidden="true" />}</Button>
+      <Button className="audio-controls-play" type="button" size="icon" data-state={playing ? "playing" : "paused"} aria-label={playing ? labels.pause : labels.play} title={playing ? labels.pause : labels.play} onClick={playing ? onPause : onPlay}>{playing ? <Icons.pause aria-hidden="true" /> : <Icons.play aria-hidden="true" />}</Button>
       {next && <Button variant="ghost" size="icon" aria-label={next.label} title={next.label} disabled={next.disabled} onClick={next.onClick}><Icons.skipForward aria-hidden="true" /></Button>}
     </div>
   </section>;
@@ -58,6 +58,13 @@ export function LyricsView({ cues, active, onSeek, emptyLabel, followLabel }: {
   </section>;
 }
 
+const albumStatusIcons = {
+  error: { name: "alert-circle", Icon: Icons.alertCircle },
+  paused: { name: "play", Icon: Icons.play },
+  playing: { name: "audio-lines", Icon: Icons.audioLines },
+  idle: { name: "headphones", Icon: Icons.headphones },
+} as const;
+
 export function AlbumButton({ artwork, status, label, description, onClick, hidden, className, draggable = false }: {
   artwork?: string; status: "idle" | "playing" | "paused" | "buffering" | "error";
   label: string; description: string; onClick: () => void; hidden?: boolean; className?: string; draggable?: boolean;
@@ -65,14 +72,14 @@ export function AlbumButton({ artwork, status, label, description, onClick, hidd
   const [failedArtwork, setFailedArtwork] = useState<string | null>(null);
   const descriptionId = useId();
   const drag = useAlbumDrag(draggable);
-  const StatusIcon = status === "error" ? Icons.alertCircle : status === "paused" ? Icons.pause : status === "playing" ? Icons.audioLines : Icons.headphones;
+  const statusIcon = status === "buffering" ? null : albumStatusIcons[status];
   return <Button unstyled {...drag} data-draggable={draggable || undefined} className={cn("album-button", className)} hidden={hidden} onClick={onClick}
     aria-label={label} aria-describedby={descriptionId} aria-haspopup="dialog" data-state={status} title={description}>
     <span className="album-button-disc" aria-hidden="true">
       {artwork && failedArtwork !== artwork ? <img src={artwork} width={64} height={64} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} /> :
         <span className="album-button-fallback"><Icons.music /></span>}
     </span>
-    <span className="album-button-status" aria-hidden="true">{status === "buffering" ? <span className="album-button-spinner" /> : <StatusIcon />}</span>
+    <span className="album-button-status" data-icon={statusIcon?.name ?? "spinner"} aria-hidden="true">{statusIcon ? <statusIcon.Icon aria-hidden="true" /> : <span className="album-button-spinner" />}</span>
     <span id={descriptionId} className="sr-only">{description}</span>
   </Button>;
 }

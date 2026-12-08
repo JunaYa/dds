@@ -12,24 +12,30 @@
   color: var(--foreground);
   box-shadow: var(--shadow-md), 0 0 0 1px var(--border);
   touch-action: manipulation;
-  transition: transform 150ms ease-out;
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
 }
 .album-button[hidden] { display: none; }
 .album-button:focus-visible:where(html:not([data-input-modality="pointer"]) *) { outline: 2px solid var(--foreground); outline-offset: 4px; }
-.album-button:active { transform: scale(.96); }
+@media (hover: hover) and (pointer: fine) {
+  .album-button[data-slot="button"]:hover { box-shadow: var(--shadow-lg), 0 0 0 1px var(--ring); }
+}
+.album-button:active { transform: scale(0.97); }
 .album-button-disc { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; pointer-events: none; user-select: none; animation: album-disc-turn 16s linear infinite paused; }
 .album-button[data-state="playing"] .album-button-disc { animation-play-state: running; }
 .album-button-disc img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .album-button-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: var(--muted); color: var(--muted-foreground); border: 6px double var(--border); border-radius: 50%; }
 .album-button-fallback svg { width: 24px; height: 24px; }
-.album-button-status { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--card); color: var(--foreground); box-shadow: 0 0 0 1px var(--border); pointer-events: none; }
+.album-button-status { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--card); color: var(--foreground); box-shadow: 0 0 0 1px var(--border); pointer-events: none; user-select: none; transition: background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out; }
 .album-button-status svg { width: 13px; height: 13px; }
+.album-button[data-state="playing"] .album-button-status { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 0 0 2px var(--card); }
+.album-button-status[data-icon="play"] svg { width: 16px; height: 16px; margin-left: 1px; }
+.album-button[data-state="idle"] .album-button-status { color: var(--muted-foreground); }
 .album-button[data-state="error"] .album-button-status { color: var(--destructive); }
 .album-button-spinner { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--foreground); border-radius: 50%; animation: album-disc-turn 1s linear infinite; }
 @keyframes album-disc-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .album-button-disc, .album-button-spinner { animation: none; }
-  .album-button[data-slot="button"] { transition: none; }
+  .album-button[data-slot="button"], .album-button-status { transition: none; }
   .album-button:active { transform: none; }
 }
 .album-button[data-draggable] { touch-action: none; user-select: none; cursor: grab; }
