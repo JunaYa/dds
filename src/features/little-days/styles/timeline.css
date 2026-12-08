@@ -1,8 +1,15 @@
 .journal { max-width: 960px; margin-inline: auto; }
 .quick-records { margin-bottom: 24px; }
 .quick-records .section-heading { margin-bottom: 8px; }
-.quick-records .focus-types { gap: 10px; }
-.quick-records .focus-types button { min-width: 88px; min-height: 76px; }
+.quick-records .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quick-records-more { min-height: 44px; flex: none; }
+.quick-records .focus-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; overflow: visible; }
+.quick-records .focus-types button { width: auto; min-width: 0; min-height: 88px; font-size: 13px; gap: 4px; }
+.quick-records .focus-types button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-type-detail { color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 360px) {
+  .quick-records .focus-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .record-range { height: 52px; }
 .record-range button, .record-range [data-slot="segment-indicator"] { width: 44px; height: 44px; }
 .journal-week { margin-bottom: 28px; }
@@ -21,6 +28,15 @@
 .record-timeline .record-content:active, .quick-records button:active { transform: scale(.96); }
 .record-timeline .record-content > span, .timeline-date > span { font-variant-numeric: tabular-nums; }
 .journal .empty { min-height: 280px; }
+.today-records .record-timeline { margin-bottom: 12px; }
+.today-records-empty { margin: 0 0 12px; color: var(--muted-foreground); }
+.today-records-all { width: 100%; min-height: 44px; }
+.assistant-entry { display: flex; width: 100%; height: auto; min-height: 64px; margin-bottom: 24px; padding: 10px 16px; gap: 12px; justify-content: flex-start; text-align: start; border-radius: 16px; border-color: color-mix(in srgb, var(--primary) 22%, var(--care-line)); background: color-mix(in srgb, var(--primary) 7%, var(--card)); }
+.assistant-entry > svg { margin-inline-start: auto; color: var(--muted-foreground); flex: none; }
+.assistant-entry-text { display: grid; min-width: 0; gap: 2px; }
+.assistant-entry-text span { color: var(--muted-foreground); font-size: 14px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-assistant.embedded { margin: 12px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.record-assistant.embedded .assistant-head { margin-bottom: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .record-timeline .record-content:hover, .quick-records button:hover { background: var(--care-soft); }
 }
@@ -51,7 +67,7 @@
 .record-assistant .assistant-head > div { min-width: 0; }
 .record-assistant .assistant-head span { color: var(--care-text); font-size: 14px; }
 .record-assistant h2, .record-assistant h3 { margin: 0; }
-.record-assistant .assistant-badge {
+.record-assistant .assistant-badge, .assistant-entry .assistant-badge {
   display: grid; place-items: center; flex: none;
   width: 34px; height: 34px; border-radius: 10px;
   background: color-mix(in srgb, var(--primary) 15%, var(--card));

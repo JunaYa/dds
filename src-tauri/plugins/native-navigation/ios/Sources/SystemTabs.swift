@@ -70,7 +70,7 @@ private final class WebTabPage: UIViewController {
 
 @available(iOS 26.0, *)
 final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
-    static let pages = ["Today", "Analysis", "My"]
+    static let pages = ["Today", "Records", "Analysis", "My"]
     private weak var webview: WKWebView?
     private weak var originalHost: UIView?
     private var originalFrame: CGRect = .zero
@@ -95,7 +95,7 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         delegate = self
         mode = .tabBar
         tabBarMinimizeBehavior = .onScrollDown
-        let symbols = ["book.pages", "chart.bar", "person.crop.circle"]
+        let symbols = ["house", "list.bullet", "chart.bar", "person.crop.circle"]
         viewControllers = Self.pages.enumerated().map { index, page in
             let controller = WebTabPage()
             controller.webview = webview

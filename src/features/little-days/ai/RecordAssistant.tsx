@@ -45,7 +45,11 @@ const SPEECH_FAILURE: Record<SpeechFailure, string> = {
 };
 const UNIT_LABEL: Record<WeightUnit, string> = { kg: "kg", 斤: "jin", lb: "lb" };
 
-export function RecordAssistant() {
+export function RecordAssistant({ embedded = false, onSaved }: {
+  /** Inside a panel that already has a title: drop the visual heading. */
+  embedded?: boolean;
+  onSaved?: () => void;
+} = {}) {
   const a = useApp();
   const { tr, locale } = useI18n();
   const inputId = useId();
@@ -142,11 +146,11 @@ export function RecordAssistant() {
   const outcome = pending?.outcome;
   const draftType = outcome?.status === "draft" ? outcome.type : null;
   return (
-    <section className="record-assistant" aria-labelledby={`${inputId}-title`}>
+    <section className={`record-assistant${embedded ? " embedded" : ""}`} aria-labelledby={`${inputId}-title`}>
       <div className="assistant-head">
-        <span className="assistant-badge"><Icon name="spark" size={19} /></span>
+        {!embedded && <span className="assistant-badge"><Icon name="spark" size={19} /></span>}
         <div>
-          <h2 id={`${inputId}-title`}>{tr("AI entry")}</h2>
+          <h2 id={`${inputId}-title`} className={embedded ? "sr-only" : undefined}>{tr("AI entry")}</h2>
           <span>{tr("Recording for {name}.", { name: a.activeChild?.name ?? "" })}</span>
         </div>
       </div>
@@ -234,6 +238,7 @@ export function RecordAssistant() {
               setText("");
               spoken.current = false;
               setStatus({ key: "Saved to {name}’s records.", params: { name: a.children.find((c) => c.id === pending.child)?.name ?? "" } });
+              onSaved?.();
             }}
           />
           <Button type="button" variant="ghost" onClick={() => setPending(null)}>{tr("Discard draft")}</Button>

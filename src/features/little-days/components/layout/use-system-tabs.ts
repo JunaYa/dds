@@ -2,7 +2,8 @@ import { feedback } from "../../haptics/feedback";
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type SystemTab = "Today" | "Analysis" | "My";
+export type SystemTab = "Today" | "Records" | "Analysis" | "My";
+const systemTabs: readonly string[] = ["Today", "Records", "Analysis", "My"];
 const command = "plugin:native-navigation|";
 type RecordAction = { title: string; onAdd: () => void };
 
@@ -46,9 +47,9 @@ export function useSystemTabs(page: SystemTab, titles: string[], blocked: boolea
         return;
       }
       if (!disposed && !latest.current.blocked &&
-        (target === "Today" || target === "Analysis" || target === "My")) {
+        target && systemTabs.includes(target)) {
         if (target !== latest.current.page) feedback();
-        latest.current.onNavigate(target);
+        latest.current.onNavigate(target as SystemTab);
       }
     };
     queue = invoke<{ supported: boolean }>(`${command}attachTabs`, {

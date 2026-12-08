@@ -21,7 +21,7 @@ it("synchronizes native selection, labels, modal visibility and cleanup", async 
   const navigate = vi.fn();
   const { result, rerender, unmount } = renderHook(({ blocked, titles, theme }) =>
     useSystemTabs("Today", titles, blocked, navigate, theme), {
-    initialProps: { blocked: false, titles: ["Journal", "Analysis", "Profile"], theme: "light" as "light" | "dark" },
+    initialProps: { blocked: false, titles: ["Today", "Records", "Analysis", "Profile"], theme: "light" as "light" | "dark" },
   });
   await waitFor(() => expect(result.current).toBe(true));
   act(() => native.channel!.onmessage({ page: "Analysis" }));
@@ -70,10 +70,10 @@ it("routes the native add action without switching tabs and ignores it while blo
   const add = vi.fn();
   const { rerender, unmount } = renderHook(({ blocked }) =>
     useSystemTabs("My", ["Home", "Analysis", "Profile"], blocked, navigate, "dark", {
-      title: "记录", onAdd: add,
+      title: "记一笔", onAdd: add,
     }), { initialProps: { blocked: false } });
   await waitFor(() => expect(native.invoke).toHaveBeenCalledWith(
-    "plugin:native-navigation|updateTabs", expect.objectContaining({ addTitle: "记录" })));
+    "plugin:native-navigation|updateTabs", expect.objectContaining({ addTitle: "记一笔" })));
   act(() => native.channel!.onmessage({ action: "add-record" }));
   expect(add).toHaveBeenCalledTimes(1);
   expect(navigate).not.toHaveBeenCalled();

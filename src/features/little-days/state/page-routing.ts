@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Page } from "./workspace-types";
 
 export const pagePaths: Record<Page, string> = {
-  Today: "/journal", Analysis: "/analysis", My: "/profile",
+  Today: "/journal", Records: "/records", Analysis: "/analysis", My: "/profile",
   Supplies: "/profile/supplies", "Record types": "/profile/record-types",
   Settings: "/settings", Appearance: "/profile/appearance",
   Interaction: "/profile/interaction", Backup: "/profile/backup", Storage: "/profile/storage", Cloud: "/profile/cloud",

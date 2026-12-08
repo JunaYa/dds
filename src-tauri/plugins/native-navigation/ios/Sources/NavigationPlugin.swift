@@ -413,7 +413,7 @@ class NavigationPlugin: Plugin {
                 invoke.resolve(["supported": false])
                 return
             }
-            guard args.titles.count == 3, SystemTabs.pages.contains(args.page),
+            guard args.titles.count == SystemTabs.pages.count, SystemTabs.pages.contains(args.page),
                   let webview = self.webview, let host = webview.superview else {
                 invoke.reject("Invalid tabs or unavailable WebView")
                 return
@@ -440,7 +440,7 @@ class NavigationPlugin: Plugin {
         let args = try invoke.parseArgs(SystemTabsUpdate.self)
         DispatchQueue.main.async {
             if #available(iOS 26.0, *), self.session == args.session,
-               args.titles.count == 3, let tabs = self.systemTabs as? SystemTabs {
+               args.titles.count == SystemTabs.pages.count, let tabs = self.systemTabs as? SystemTabs {
                 tabs.update(page: args.page, titles: args.titles, visible: args.visible, theme: args.theme, addTitle: args.addTitle)
             }
             invoke.resolve()
