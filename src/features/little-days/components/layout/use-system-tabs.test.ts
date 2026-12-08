@@ -70,10 +70,10 @@ it("routes the native add action without switching tabs and ignores it while blo
   const add = vi.fn();
   const { rerender, unmount } = renderHook(({ blocked }) =>
     useSystemTabs("My", ["Home", "Analysis", "Profile"], blocked, navigate, "dark", {
-      title: "添加记录", onAdd: add,
+      title: "记录", onAdd: add,
     }), { initialProps: { blocked: false } });
   await waitFor(() => expect(native.invoke).toHaveBeenCalledWith(
-    "plugin:native-navigation|updateTabs", expect.objectContaining({ addTitle: "添加记录" })));
+    "plugin:native-navigation|updateTabs", expect.objectContaining({ addTitle: "记录" })));
   act(() => native.channel!.onmessage({ action: "add-record" }));
   expect(add).toHaveBeenCalledTimes(1);
   expect(navigate).not.toHaveBeenCalled();

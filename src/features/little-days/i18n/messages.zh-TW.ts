@@ -313,6 +313,7 @@ export const traditionalMessages: Record<keyof typeof messages, string> = {
   "Stored on this device": "儲存在此裝置",
   "＋ Add a record": "＋ 新增記錄",
   "Add a record": "新增記錄",
+  Record: "記錄",
   Undo: "撤銷",
   "{name}’s little day": "{name}的小日常",
   "Ready for the everyday.": "為日常做好準備。",

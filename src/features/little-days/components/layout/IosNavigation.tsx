@@ -31,7 +31,7 @@ export function IosNavigation() {
     window.scrollTo(0, 0);
   }, [selected]);
   const native = useSystemTabs(selected, tabs.map(tab => tr(tab.label)), blocked, setPage, theme, {
-    title: tr("Add a record"),
+    title: tr("Record"),
     onAdd: () => setChoosing(true),
   });
   return (

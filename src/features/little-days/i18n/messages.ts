@@ -311,6 +311,7 @@ export const messages: Record<string, string> = {
   "Stored on this device": "保存在此设备",
   "＋ Add a record": "＋ 添加记录",
   "Add a record": "添加记录",
+  Record: "记录",
   Undo: "撤销",
   "{name}’s little day": "{name}的小日常",
   "Ready for the everyday.": "为日常做好准备。",
