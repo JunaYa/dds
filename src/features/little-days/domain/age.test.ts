@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateAge, formatAge } from "./age";
+import { calculateAge, formatAge, formatHundredDayCountdown, hundredDayCountdown } from "./age";
 import { translator } from "../i18n/translate";
 
 const at = (day: string) => new Date(`${day}T12:00`);
@@ -55,5 +55,23 @@ describe("calendar age", () => {
     expect(calculateAge("bad", at("2026-03-01"))).toBeNull();
     expect(calculateAge("2026-01-01", new Date(NaN))).toBeNull();
     expect(formatAge("bad", at("2026-03-01"), zh)).toBe("暂无年龄");
+  });
+});
+
+describe("100-day countdown", () => {
+  // 2026-01-01 + 100 days = 2026-04-11
+  it.each([
+    ["2026-04-01", null, null],
+    ["2026-04-02", 9, "距百天 9 天"],
+    ["2026-04-10", 1, "距百天 1 天"],
+    ["2026-04-11", 0, "今天百天"],
+    ["2026-04-12", null, null],
+  ])("at %s", (day, left, chinese) => {
+    expect(hundredDayCountdown("2026-01-01", at(day))).toBe(left);
+    expect(formatHundredDayCountdown("2026-01-01", at(day), zh)).toBe(chinese);
+  });
+  it("formats in English and ignores invalid birthdays", () => {
+    expect(formatHundredDayCountdown("2026-01-01", at("2026-04-09"))).toBe("2 days to 100 days");
+    expect(hundredDayCountdown("bad", at("2026-04-09"))).toBeNull();
   });
 });

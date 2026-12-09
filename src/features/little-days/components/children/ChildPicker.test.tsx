@@ -53,3 +53,9 @@ it("updates the age stage when the app resumes on a new calendar day", () => {
   });
   expect(within(screen.getByRole("combobox")).getByRole("option", { selected: true })).toHaveTextContent("Baby · 1 个月");
 });
+
+it("shows a daily 100-day countdown beside the age in the final nine days", () => {
+  vi.setSystemTime(new Date(2026, 3, 3, 9, 0));
+  mount();
+  expect(within(screen.getByRole("combobox")).getByRole("option", { selected: true })).toHaveTextContent("Baby · 3 个月 · 距百天 8 天");
+});

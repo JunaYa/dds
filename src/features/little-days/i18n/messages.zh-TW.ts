@@ -279,6 +279,9 @@ export const traditionalMessages: Record<keyof typeof messages, string> = {
   "1 month": "1 個月",
   "1 year": "1 歲",
   "{years}, {months}": "{years} {months}",
+  "100 days today": "今天百天",
+  "1 day to 100 days": "距百天 1 天",
+  "{count} days to 100 days": "距百天 {count} 天",
   Language: "語言",
   "Choose the language used throughout the app.": "選擇應用的顯示語言。",
   "Language changed for this session. Your device could not save the preference.":

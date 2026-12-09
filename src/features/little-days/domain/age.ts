@@ -9,13 +9,23 @@ export const AGE_DISPLAY_THRESHOLDS = {
   yearsAndMonthsUntil: 72,
 } as const;
 
+export const HUNDRED_DAYS = 100;
+export const HUNDRED_DAY_COUNTDOWN_FROM = 9;
+
 // UTC represents calendar days here, so daylight-saving changes cannot add or lose a day.
-export function calculateAge(birthday: string, now = new Date()) {
+function calendarDays(birthday: string, now: Date) {
   const born = new Date(`${birthday}T00:00:00Z`);
   if (!Number.isFinite(born.getTime()) || !Number.isFinite(now.getTime()) ||
       born.toISOString().slice(0, 10) !== birthday) return null;
   const reference = new Date(0);
   reference.setUTCFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+  return { born, reference };
+}
+
+export function calculateAge(birthday: string, now = new Date()) {
+  const dates = calendarDays(birthday, now);
+  if (!dates) return null;
+  const { born, reference } = dates;
   if (reference <= born) return { months: 0, days: 0 };
 
   function anniversary(months: number) {
@@ -55,4 +65,19 @@ export function formatAge(birthday: string, now = new Date(), tr: Translate = tr
   return months < AGE_DISPLAY_THRESHOLDS.yearsAndMonthsUntil && remainder
     ? tr("{years}, {months}", { years: yearText, months: monthText(remainder) })
     : yearText;
+}
+
+/** Days left until the baby is 100 days old, only during the final countdown window (0 = today). */
+export function hundredDayCountdown(birthday: string, now = new Date()) {
+  const dates = calendarDays(birthday, now);
+  if (!dates) return null;
+  const left = HUNDRED_DAYS - (dates.reference.getTime() - dates.born.getTime()) / DAY_MS;
+  return left >= 0 && left <= HUNDRED_DAY_COUNTDOWN_FROM ? left : null;
+}
+
+export function formatHundredDayCountdown(birthday: string, now = new Date(), tr: Translate = translator("en")) {
+  const left = hundredDayCountdown(birthday, now);
+  if (left === null) return null;
+  if (left === 0) return tr("100 days today");
+  return left === 1 ? tr("1 day to 100 days") : tr("{count} days to 100 days", { count: left });
 }

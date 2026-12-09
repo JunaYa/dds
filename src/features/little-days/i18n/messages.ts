@@ -277,6 +277,9 @@ export const messages: Record<string, string> = {
   "1 month": "1 个月",
   "1 year": "1 岁",
   "{years}, {months}": "{years} {months}",
+  "100 days today": "今天百天",
+  "1 day to 100 days": "距百天 1 天",
+  "{count} days to 100 days": "距百天 {count} 天",
   Language: "语言",
   "Choose the language used throughout the app.": "选择应用的显示语言。",
   "Language changed for this session. Your device could not save the preference.":
