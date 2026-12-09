@@ -27,7 +27,13 @@
     "init:android": "node scripts/init-android.mjs",
     "dev:android": "node scripts/android.mjs dev",
     "start:android:device": "adb -d shell am start -W -n com.dds.app/.MainActivity",
-    "build:android": "node scripts/android.mjs build"
+    "build:android": "node scripts/android.mjs build",
+    "dev:website": "pnpm --filter @little-days/website dev",
+    "dev:server": "pnpm --filter @little-days/server dev",
+    "cli": "pnpm --filter @little-days/cli cli",
+    "build:apps": "pnpm --filter \"./apps/*\" build",
+    "build:all": "pnpm build && pnpm build:apps",
+    "test:apps": "pnpm --filter @little-days/server test && pnpm --filter @little-days/cli test"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -1,0 +1,14 @@
+{
+  "name": "@little-days/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26.13.1 <27" },
+  "bin": { "little-days": "./cli.mjs" },
+  "files": ["cli.mjs"],
+  "scripts": {
+    "cli": "node cli.mjs",
+    "build": "node --check cli.mjs",
+    "test": "node --test"
+  }
+}

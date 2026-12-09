@@ -1,5 +1,7 @@
 # Little days
 
+The workspace also includes the public website, CLI, and service entry points. See the [monorepo guide](docs/monorepo.md) for development and release commands.
+
 A local-first family journal being developed to cover pregnancy, birth, postpartum care, and raising children. The product prioritizes quick recording, accurate history, traceable analysis, data protection, and use across platforms. See the [product definition (Chinese)](docs/product-definition.md) for the target experience, acceptance criteria, and implementation order.
 
 The current implementation covers daily care for children aged 0–6, built with React, TypeScript, Tauri 2, and the shared Vita design system. Desktop, iOS, and Android use the same application entry at `/`. Pregnancy and maternal profiles, birth transitions, and trend analysis are planned, not yet implemented.

@@ -249,6 +249,26 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  apps/cli: {}
+
+  apps/server: {}
+
+  apps/website:
+    dependencies:
+      '@vita/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.5
+        version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)
+
   packages/brand:
     dependencies:
       react:

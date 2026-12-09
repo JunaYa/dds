@@ -1,5 +1,7 @@
 # Little days
 
+官网、CLI 和服务也在同一工作区。开发入口和发布产物见 [Monorepo 指南](docs/monorepo.md)。
+
 Little days 定位为陪伴家庭从怀孕、分娩到产后与育儿的记录应用。核心要求是随手能记、记录准确、分析可核对、数据可保护和恢复，并支持多平台使用。完整范围、交互标准与实施顺序见 [产品定义](docs/product-definition.md)。
 
 当前实现仍以 0–6 岁儿童的日常照护记录为主，使用 Tauri 2、React、TypeScript 和 Vita 设计系统。桌面、iOS、Android 共用 `/` 正式入口。孕期与妈妈档案、分娩衔接、趋势分析尚未实现。
