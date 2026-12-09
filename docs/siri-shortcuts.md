@@ -6,8 +6,8 @@
 
 ## 实现
 
-- `src-tauri/gen/apple/Sources/dds/RecordIntents.swift`：宿主应用 target 中的 App Intents 和 App Shortcuts 定义。必须编入宿主 Swift target，供 Xcode 提取快捷指令元数据，不能只放在 Tauri 静态插件中。
-- `src-tauri/plugins/native-navigation/ios/Sources/SiriInbox.swift`：同时编入宿主和插件，使用应用沙盒 Application Support/SiriInbox 下的原子 JSON 文件传递请求，不依赖 WebView 存活。当前没有独立 Intent 扩展，无需 App Group。
+- `apps/app/src-tauri/gen/apple/Sources/dds/RecordIntents.swift`：宿主应用 target 中的 App Intents 和 App Shortcuts 定义。必须编入宿主 Swift target，供 Xcode 提取快捷指令元数据，不能只放在 Tauri 静态插件中。
+- `apps/app/src-tauri/plugins/native-navigation/ios/Sources/SiriInbox.swift`：同时编入宿主和插件，使用应用沙盒 Application Support/SiriInbox 下的原子 JSON 文件传递请求，不依赖 WebView 存活。当前没有独立 Intent 扩展，无需 App Group。
 - 原生插件仅提供读取与确认删除接口。应用在启动、回到前台及可见期间轮询收件箱，不会因冷启动漏掉一次性事件。
 - React 使用现有 RecordForm、工作区提交及同步流程。请求中的 UTC 时间转换为现有本地日期时间格式。只对仍使用预期字段、选项及 mL 单位的内置记录类型预填；修改过的类型要求用户手动记录。
 - 保存的 `source.format = siri` 与 `source.data.requestId` 用于保存后、确认删除前崩溃时的去重。保存失败不删除请求，删除失败提供重试。未确认时退出应用，下次仍能恢复。

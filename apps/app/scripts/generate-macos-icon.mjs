@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = mkdtempSync(join(tmpdir(), 'little-days-macos-'));
 try {
   execFileSync('pnpm', [
-    'tauri', 'icon', join(root, 'packages/brand/assets/little-days/app-icon-macos.png'),
+    'tauri', 'icon', join(root, '../../packages/brand/assets/little-days/app-icon-macos.png'),
     '--output', output,
   ], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
   copyFileSync(join(output, 'icon.icns'), join(root, 'src-tauri/icons/icon.icns'));

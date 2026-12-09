@@ -12,9 +12,9 @@ HTML audio 可作为浏览器降级，但不能单靠 React 和 JS 定时器实�
 
 | 当前代码 | 对方案的影响 |
 | --- | --- |
-| 正式入口 src/features/little-days/App.tsx | 播放器在应用根部初始化，页面卸载不销毁会话 |
+| 正式入口 apps/app/src/features/little-days/App.tsx | 播放器在应用根部初始化，页面卸载不销毁会话 |
 | 历史 Journal 有附件 audio 控件 | 没有队列、后台服务和系统媒体会话，不能直接当底座 |
-| src-tauri/plugins/cloud-sync 为独立原生插件 | 参考其组织方式 |
+| apps/app/src-tauri/plugins/cloud-sync 为独立原生插件 | 参考其组织方式 |
 | 记录 Widget 使用快照，打开应用后交给 React | 复用 App Group、扩展与配置经验，播放命令另走原生 |
 | iOS 应用最低 16.4，Widget 扩展最低 17.0 | 引擎覆盖 16.4；交互式 Widget 按 17+ 设计 |
 | Android 最低 API 24，目前无 Media3 服务 | 增加媒体服务，核对依赖最低版本 |
@@ -78,10 +78,10 @@ flowchart TD
 
 建议新增位置，以下均是规划：
 
-- src/audio/：契约、控制器、适配器、能力检测与歌词解析。先普通模块，出现独立消费者再考虑 workspace 包。
-- src/features/little-days/listening/：预设、曲库、收藏和播放页。
+- apps/app/src/audio/：契约、控制器、适配器、能力检测与歌词解析。先普通模块，出现独立消费者再考虑 workspace 包。
+- apps/app/src/features/little-days/listening/：预设、曲库、收藏和播放页。
 - packages/ui：通用 PlayerBar、SeekBar、LyricsView，公共导出，只接数据与回调，不读取育儿状态。
-- src-tauri/plugins/audio-player/：Rust 入口、iOS 运行时、Android 服务、桌面适配器。
+- apps/app/src-tauri/plugins/audio-player/：Rust 入口、iOS 运行时、Android 服务、桌面适配器。
 - 现有原生 Widget 工程：展示及命令入口，核心引擎不放生成工程里。
 
 ### 契约与状态

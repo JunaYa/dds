@@ -48,11 +48,11 @@ iOS 首版使用 URLSession 下载任务，支持应用活跃期间及系统允�
 
 ## 维护入口
 
-- src/audio：统一模型、适配器、React 订阅、浏览器缓存与歌词解析。
+- apps/app/src/audio：统一模型、适配器、React 订阅、浏览器缓存与歌词解析。
 - @vita/ui/audio-player 公共导出：共享播放和歌词控件。
-- src-tauri/plugins/audio-player：移动插件、桌面运行时、Android 服务及 Widget。
-- src-tauri/gen/apple/RecentRecord/AudioIntent.swift：同时加入宿主应用和 Widget 扩展。扩展使用 AUDIO_WIDGET_EXTENSION 编译条件；AudioPlaybackIntent 在宿主执行，通过 C ABI 直接调用插件运行时，不依赖 Swift 模块导入或 WebView。
-- src-tauri/gen/apple/project.yml：保存 Widget 文件归属、编译条件和后台音频配置；现有 Xcode 工程也已同步。
+- apps/app/src-tauri/plugins/audio-player：移动插件、桌面运行时、Android 服务及 Widget。
+- apps/app/src-tauri/gen/apple/RecentRecord/AudioIntent.swift：同时加入宿主应用和 Widget 扩展。扩展使用 AUDIO_WIDGET_EXTENSION 编译条件；AudioPlaybackIntent 在宿主执行，通过 C ABI 直接调用插件运行时，不依赖 Swift 模块导入或 WebView。
+- apps/app/src-tauri/gen/apple/project.yml：保存 Widget 文件归属、编译条件和后台音频配置；现有 Xcode 工程也已同步。
 
 新增原生插件后需要原生重建，Vite 热更新不足以加载插件。安装后先在应用播放或下载所需的内置音频（或添加自有目录），再添加音频 Widget。
 
@@ -70,7 +70,7 @@ iOS 首版使用 URLSession 下载任务，支持应用活跃期间及系统允�
 - iOS 模拟器应用归档与 Android arm64 APK 已构建通过。已完成相应增量重建，不等同真机验收。
 - 网页端实际检查了入口、空态及目录录入。iOS 模拟器应用已启动；原生 Widget 在锁屏/冷启动时的系统行为、两端真机 30–60 分钟后台播放、Windows/Linux 仍未验收。
 
-原生测试命令为 pnpm test:audio:ios，需要 macOS、Xcode、xcodegen 和已启动的 iOS 模拟器；脚本创建独立测试宿主，不修改 Little days 的育儿数据，成功后清理临时构建目录。桌面输出测试使用 cargo test --manifest-path src-tauri/plugins/audio-player/Cargo.toml --lib -- --include-ignored，需要可用音频设备。Linux 构建额外需要 CPAL 的 ALSA 开发依赖（例如 Debian 的 libasound2-dev），系统媒体控制使用 D-Bus。
+原生测试命令为 pnpm test:audio:ios，需要 macOS、Xcode、xcodegen 和已启动的 iOS 模拟器；脚本创建独立测试宿主，不修改 Little days 的育儿数据，成功后清理临时构建目录。桌面输出测试使用 cargo test --manifest-path apps/app/src-tauri/plugins/audio-player/Cargo.toml --lib -- --include-ignored，需要可用音频设备。Linux 构建额外需要 CPAL 的 ALSA 开发依赖（例如 Debian 的 libasound2-dev），系统媒体控制使用 D-Bus。
 
 ### 内置音频变更验证（2026-11-18）
 

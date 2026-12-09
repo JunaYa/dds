@@ -19,7 +19,7 @@ iOS 保留原来的 `RecentRecord` kind 和配置参数，Android 保留原来�
 前端桥接测试覆盖自定义类型同步、喂奶和睡眠入口、宝宝归属、保存后时间更新以及无效配置：
 
 ```sh
-pnpm exec vitest run src/features/little-days/widget/RecentRecordBridge.test.tsx
+pnpm exec vitest run --config apps/app/vitest.config.ts apps/app/src/features/little-days/widget/RecentRecordBridge.test.tsx
 ```
 
 Android 的 `RecordWidgetKindTest` 验证专用类型映射、旧通用类型配置和未知 provider 拒绝；通过 Gradle 的 `:app:testArm64DebugUnitTest` 运行。iOS 的 `RecentRecord` 扩展目标需要构建验证三个 Widget 的注册与 App Intent 元数据。安装后还需在真机确认系统小组件库、配置、点击和刷新行为。

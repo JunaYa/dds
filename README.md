@@ -55,15 +55,15 @@ For SDK paths, standalone APK builds, and USB installation, see [Android physica
 
 ## Structure
 
-- `src/main.tsx`, `src/App.tsx`: single application entry.
-- `src/features/little-days/domain/`: validated domain schemas and date/timer calculations.
-- `src/features/little-days/storage/`: local persistence boundary.
-- `src/features/little-days/hooks/`: workspace actions, context consumption, and nursing clock lifecycle.
-- `src/features/little-days/state/`: workspace context, provider, and navigation/dialog types.
-- `src/features/little-days/components/`: components grouped by responsibility; forms live with their feature.
-- `src/features/little-days/pages/`: page composition. See the [feature structure](src/features/little-days/README.md).
+- `apps/app/src/main.tsx`, `apps/app/src/App.tsx`: single application entry.
+- `apps/app/src/features/little-days/domain/`: validated domain schemas and date/timer calculations.
+- `apps/app/src/features/little-days/storage/`: local persistence boundary.
+- `apps/app/src/features/little-days/hooks/`: workspace actions, context consumption, and nursing clock lifecycle.
+- `apps/app/src/features/little-days/state/`: workspace context, provider, and navigation/dialog types.
+- `apps/app/src/features/little-days/components/`: components grouped by responsibility; forms live with their feature.
+- `apps/app/src/features/little-days/pages/`: page composition. See the [feature structure](apps/app/src/features/little-days/README.md).
 - `packages/`: shared UI, typography, tokens, and styles.
-- `src-tauri/`: desktop, iOS, and Android hosts.
+- `apps/app/src-tauri/`: desktop, iOS, and Android hosts.
 
 `examples/` has been removed. Earlier Journal and Collage modules and unrelated prototypes remain as historical work, disconnected from the shipped entry. Their tests remain intact. The Little days prototype has been promoted and removed.
 

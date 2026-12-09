@@ -24,6 +24,11 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "packages/*/src"],
-  "exclude": ["**/*.stories.tsx", "**/*.test.ts", "**/*.test.tsx"]
+  "include": ["src", "../../packages/*/src"],
+  "exclude": [
+    "**/*.stories.tsx", "**/*.test.ts", "**/*.test.tsx",
+    "../../packages/*/src/**/*.stories.tsx",
+    "../../packages/*/src/**/*.test.ts",
+    "../../packages/*/src/**/*.test.tsx"
+  ]
 }

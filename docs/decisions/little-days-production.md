@@ -12,8 +12,8 @@ Widgets, OS notifications, cloud synchronization, encrypted storage, backup and 
 
 - `pnpm test`: 30 files, 157 tests passed, including persistence, storage errors, custom fields, stock use, timer restoration and original-child ownership, delete/Undo, and legacy module regression tests.
 - `pnpm build`: TypeScript and single-entry production build passed.
-- `cargo test --manifest-path src-tauri/Cargo.toml --lib`: 2 tests passed.
-- `pnpm exec tauri build --debug --no-bundle`: macOS application built.
+- `cargo test --manifest-path apps/app/src-tauri/Cargo.toml --lib`: 2 tests passed.
+- `pnpm tauri build --debug --no-bundle`: macOS application built.
 - iPhone 17 Pro / iOS 26.2 Simulator: application built, installed, and root onboarding verified. Native date-field overflow was corrected.
 - Production web build: desktop and 390px layouts inspected; new profile and feeding record survived reload.
 - vivo Y78t / Android 13: standalone ARM64 debug APK built, installed via USB, and launched as the foreground activity. Startup logs showed no application crash; full Android interaction testing remains separate. Existing Rust naming/dead-code warnings remain.

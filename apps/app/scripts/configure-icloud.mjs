@@ -2,10 +2,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const configPath = new URL('../cloud-sync.config.local.json', import.meta.url);
+const configPath = new URL('../../../cloud-sync.config.local.json', import.meta.url);
 const container = process.argv[2] ?? JSON.parse(readFileSync(configPath, 'utf8')).providers?.icloud?.containerId;
 if (!container || !/^iCloud\.[a-zA-Z0-9.-]+$/.test(container)) {
-  throw new Error('Usage: node scripts/configure-icloud.mjs iCloud.<your.registered.container>');
+  throw new Error('Usage: pnpm configure:icloud iCloud.<your.registered.container>');
 }
 const root = fileURLToPath(new URL('../src-tauri/gen/apple/', import.meta.url));
 const entitlementPath = `${root}dds_iOS/dds_iOS.entitlements`;

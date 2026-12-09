@@ -6,18 +6,18 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 execFileSync('pnpm', [
-  'tauri', 'icon', 'packages/brand/assets/little-days/app-icon.png',
+  'tauri', 'icon', '../../packages/brand/assets/little-days/app-icon.png',
   '--ios-color', '#FFF4E4',
 ], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 copyFileSync(
   new URL('../src-tauri/icons/128x128.png', import.meta.url),
-  new URL('../src/assets/icon.png', import.meta.url),
+  new URL('../../../packages/brand/assets/little-days/app-icon-128.png', import.meta.url),
 );
 
 const trayOutput = mkdtempSync(join(tmpdir(), 'little-days-tray-'));
 try {
   execFileSync('pnpm', [
-    'tauri', 'icon', 'packages/brand/assets/little-days/tray-white.png',
+    'tauri', 'icon', '../../packages/brand/assets/little-days/tray-white.png',
     '--png', '32', '--output', trayOutput,
   ], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
   copyFileSync(join(trayOutput, '32x32.png'), join(root, 'src-tauri/icons/tray-white.png'));

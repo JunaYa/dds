@@ -71,4 +71,4 @@ Profile groups record management, preferences, and data/privacy into child pages
 
 ### Cloud synchronization
 
-Profile → Data and privacy → Cloud sync connects iCloud Documents or Alipan. The synchronization engine tracks entity versions and deletion tombstones, preserves concurrent edits for explicit resolution, and keeps active timers local. See [cloud synchronization setup and limits](../../../docs/cloud-sync.md) before enabling a provider in a signed build. Live account testing requires registered provider configuration; local tests do not establish connectivity.
+Profile → Data and privacy → Cloud sync connects iCloud Documents or Alipan. The synchronization engine tracks entity versions and deletion tombstones, preserves concurrent edits for explicit resolution, and keeps active timers local. See [cloud synchronization setup and limits](../../../../../docs/cloud-sync.md) before enabling a provider in a signed build. Live account testing requires registered provider configuration; local tests do not establish connectivity.

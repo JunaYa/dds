@@ -2,7 +2,7 @@ mod config;
 
 fn main() {
     println!("cargo:rerun-if-env-changed=LITTLE_DAYS_ALIPAN_CLIENT_ID");
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../cloud-sync.config.local.json");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../cloud-sync.config.local.json");
     println!("cargo:rerun-if-changed={}", path.display());
     let config = match std::fs::read_to_string(&path) {
         Ok(text) => Some(config::parse(&text).expect("Check cloud-sync.config.local.json")),

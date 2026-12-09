@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const read = (path: string) => readFileSync(resolve(path), 'utf8');
+const read = (path: string) => readFileSync(resolve(import.meta.dirname, '../../..', path), 'utf8');
 
 describe('DDS shared styles integration', () => {
   it('loads the shared baseline from the application entry', () => {
-    expect(read('src/styles.css')).toContain('@import "@vita/styles/base.css"');
-    expect(read('src/main.tsx')).toContain('./styles.css');
+    expect(read('apps/app/src/styles.css')).toContain('@import "@vita/styles/base.css"');
+    expect(read('apps/app/src/main.tsx')).toContain('./styles.css');
   });
 
   it('includes the token layers and scans each imported component package', () => {

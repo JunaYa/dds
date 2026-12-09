@@ -65,7 +65,7 @@ The shared command disables native file watching to avoid generated native files
 
 On September 19, 2026, the ARM64 debug APK was installed on a vivo Y78t (V2312BA, Android 13). `am start -W` returned `Status: ok`, and `dumpsys activity` confirmed `com.dds.app/.MainActivity` as the visible, resumed activity. Startup logs showed no application crash. This verifies installation and native startup, not every recording flow.
 
-APK: `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` (version 0.1.0).
+APK: `apps/app/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` (version 0.1.0).
 
 The app Gradle configuration includes a compatibility fix for Wry 0.48: SDK 36 treats `PackageInfo.versionName` as nullable. Kotlin compilation waits for Rust source generation, then adds the same empty-string fallback used elsewhere in Wry's version getter. Keep this fix when regenerating the Android host; remove it when upgrading to a Wry version that handles the nullable value itself.
 

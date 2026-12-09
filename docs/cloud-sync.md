@@ -28,7 +28,7 @@ Leave unavailable values empty. After registration, fill in `providers.alipan.cl
 
 Alipan's App ID is read by the native build automatically. The existing `LITTLE_DAYS_ALIPAN_CLIENT_ID` environment variable takes precedence for CI. Restart the development build or rebuild the installed app after changing configuration.
 
-For iCloud, run `node scripts/configure-icloud.mjs` after filling in the container ID. The script reads the same file and applies the required Apple entitlements; the explicit container argument remains supported. Apple capability registration and a valid provisioning profile are still required. Configuration cannot create or approve provider accounts.
+For iCloud, run `pnpm configure:icloud` after filling in the container ID. The script reads the same file and applies the required Apple entitlements; the explicit container argument remains supported. Apple capability registration and a valid provisioning profile are still required. Configuration cannot create or approve provider accounts.
 
 ## Provisioning
 
@@ -38,7 +38,7 @@ Use a registered App ID and an Apple Developer membership that supports iCloud. 
 
 1. Enable iCloud Documents for the app's App ID in Apple Developer / Xcode Signing & Capabilities.
 2. Create or select the app's registered ubiquity container. Use the same container and signing team on every participating device.
-3. Run `node scripts/configure-icloud.mjs iCloud.<your.registered.container>` from the repository root. This updates the generated target entitlements and the XcodeGen source without replacing unrelated settings.
+3. Run `pnpm configure:icloud iCloud.<your.registered.container>` from the repository root. This updates the generated target entitlements and the XcodeGen source without replacing unrelated settings.
 4. Regenerate the signing/provisioning profile and build/install the app. If `tauri ios init` regenerates the Apple project, rerun the configuration script.
 5. Sign the test devices into the same iCloud account, enable iCloud Drive, and explicitly enable synchronization in Profile.
 

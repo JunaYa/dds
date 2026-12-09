@@ -11,7 +11,7 @@
 - `packages/styles`：Tailwind 4 baseline、字体栈、工具样式和 tokens 入口。
 - `packages/iconography`、`packages/brand`：UI 的必要传递依赖。
 
-通过 pnpm workspace 引用，保留 `@vita/*` 包名。应用从 `@vita/ui/button` 等子路径导入组件，`src/styles.css` 统一导入 `@vita/styles/base.css`。主应用使用 React 19、TypeScript、Vite；Tauri 2 的命令接口保持兼容。
+通过 pnpm workspace 引用，保留 `@vita/*` 包名。应用从 `@vita/ui/button` 等子路径导入组件，`apps/app/src/styles.css` 统一导入 `@vita/styles/base.css`。主应用使用 React 19、TypeScript、Vite；Tauri 2 的命令接口保持兼容。
 
 未导入上游产品应用、domain-ui、editor、product-shell、服务端 SDK 或 Vite+ 工具链。现有 `proto/` 是用户未提交的独立 Vue 原型，本次未修改；主应用不依赖它们。
 
@@ -42,7 +42,7 @@
 - 前端完整类型检查与生产构建通过。
 - 11 个测试文件、65 项测试通过；Rust 两项回归测试通过。
 - `pnpm install --frozen-lockfile` 通过。
-- `pnpm tauri build --debug --bundles app` 通过，生成 `src-tauri/target/debug/bundle/macos/dds.app`。
+- `pnpm tauri build --debug --bundles app` 通过，生成 `apps/app/src-tauri/target/debug/bundle/macos/dds.app`。
 - 430×240 和 360×640 浏览器布局已检查；真实 Tauri 进程已成功启动。原生窗口的点击操作验证因系统辅助功能和屏幕录制权限未就绪而未完成。
 - Rust 仍有原有的未使用代码和命名警告；未扩展为无关清理。
 - UI 共保留 82 个导出子路径；UI、tokens、iconography、brand 的生产源码与记录的上游提交一致。

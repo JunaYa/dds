@@ -15,7 +15,7 @@
 
 ## 页面覆盖
 
-路径以 `src/features/little-days/` 为基准。
+路径以 `apps/app/src/features/little-days/` 为基准。
 
 | 场景 | 共享入口与处理 |
 | --- | --- |

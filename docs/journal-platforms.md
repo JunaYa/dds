@@ -2,7 +2,7 @@
 
 # 日日记平台开发
 
-主应用入口为 `/`，演示入口为 `/examples/journal/`。两者共用 `src/features/journal/`，统一使用 `@vita/ui`、`@vita/styles` 和 `@vita/tokens`。原任务面板保留在 `src/TaskApp.tsx`，不再作为启动页。
+主应用入口为 `/`，演示入口为 `/examples/journal/`。两者共用 `apps/app/src/features/journal/`，统一使用 `@vita/ui`、`@vita/styles` 和 `@vita/tokens`。原任务面板保留在 `apps/app/src/TaskApp.tsx`，不再作为启动页。
 
 ## 开发与构建
 
@@ -27,9 +27,9 @@ pnpm dev:ios
 pnpm build:ios:sim
 ```
 
-模拟器产物位于 `src-tauri/gen/apple/build/arm64-sim/dds.app`。`build:ios:sim` 会先移除上一次生成的模拟器安装包，解决 Tauri 无签名导出无法覆盖已有目录的问题，不影响已安装应用的数据。真机和发布包需要开发者自己的签名团队，可设置 `APPLE_DEVELOPMENT_TEAM` 后运行 `pnpm build:ios`。仓库不包含个人签名团队或证书。
+模拟器产物位于 `apps/app/src-tauri/gen/apple/build/arm64-sim/dds.app`。`build:ios:sim` 会先移除上一次生成的模拟器安装包，解决 Tauri 无签名导出无法覆盖已有目录的问题，不影响已安装应用的数据。真机和发布包需要开发者自己的签名团队，可设置 `APPLE_DEVELOPMENT_TEAM` 后运行 `pnpm build:ios`。仓库不包含个人签名团队或证书。
 
-`src-tauri/Info.plist` 提供相机、照片和麦克风使用说明；构建时合并进应用。相机由系统选择器打开，模拟器不提供真实摄像头。`gen/apple/project.yml` 是原生工程定义，修改后使用 XcodeGen 重新生成工程。
+`apps/app/src-tauri/Info.plist` 提供相机、照片和麦克风使用说明；构建时合并进应用。相机由系统选择器打开，模拟器不提供真实摄像头。`gen/apple/project.yml` 是原生工程定义，修改后使用 XcodeGen 重新生成工程。
 
 #### 原生 Liquid Glass 导航
 
@@ -37,7 +37,7 @@ iOS 工程需要 Xcode 26 或更新版本编译；应用最低系统版本仍为
 
 - iOS 26 及以上的窄屏界面使用原生 `UIGlassEffect(.regular)` 页头与底部导航。控件使用 UIKit 和 SF Symbols，支持系统明暗外观、辅助功能标签和长按大内容预览。
 - 页头显示当前页面标题、搜索和新增按钮；更多菜单提供图片速记、提醒与安排、循环计划。搜索进入记录库并显示搜索框；新增按钮在记录类型页创建类型，在其他页面创建记录。页头固定在顶部安全区内，正文预留对应空间。
-- `src-tauri/plugins/native-navigation/` 是本地 Tauri Swift 插件，不依赖修改生成的 Xcode 工程。插件仅在 iOS 编译，权限仅授予本地主窗口的 attach / update / detach 命令。
+- `apps/app/src-tauri/plugins/native-navigation/` 是本地 Tauri Swift 插件，不依赖修改生成的 Xcode 工程。插件仅在 iOS 编译，权限仅授予本地主窗口的 attach / update / detach 命令。
 - React 页面和数据库继续共用。原生点击通过 Tauri Channel 切换页面或触发页头操作；网页搜索等操作也会同步原生选中状态。打开弹窗时隐藏页头与底部导航；输入时只隐藏底部导航，关闭后恢复。原生接入返回 `headerSupported` 后才隐藏 Web 页头，旧版插件仍可保留完整的网页操作入口。
 - 宽度超过 720 px 时使用现有侧栏；iOS 16.4–18、浏览器、Android 和 desktop 保留 Web 导航。仅在原生接入成功后隐藏窄屏 Web 导航，接入失败时保留可操作的页面。
 - 每次挂载分配会话 ID，过期更新和卸载不会移除新会话的导航；卸载时移除视图和键盘监听。
@@ -59,7 +59,7 @@ pnpm dev:android
 pnpm build:android --debug --target aarch64 --apk
 ```
 
-`init:android` 调用 Tauri 生成 Gradle 工程，并添加拍照 intent 的可见性声明。此初始化脚本可重复执行；拍照借助系统相机，不请求整个相册或外部存储的读取权限。原生工程位于 `src-tauri/gen/android`，APK 位于该目录的 `app/build/outputs/apk` 下。最低 Android API 为 24，设备还需支持共享 UI 所用现代 CSS 的更新版 Android System WebView。
+`init:android` 调用 Tauri 生成 Gradle 工程，并添加拍照 intent 的可见性声明。此初始化脚本可重复执行；拍照借助系统相机，不请求整个相册或外部存储的读取权限。原生工程位于 `apps/app/src-tauri/gen/android`，APK 位于该目录的 `app/build/outputs/apk` 下。最低 Android API 为 24，设备还需支持共享 UI 所用现代 CSS 的更新版 Android System WebView。
 
 ## 手机交互
 
@@ -94,7 +94,7 @@ pnpm build:android --debug --target aarch64 --apk
 pnpm typecheck
 pnpm test
 pnpm build
-cargo test --manifest-path src-tauri/Cargo.toml --lib
+cargo test --manifest-path apps/app/src-tauri/Cargo.toml --lib
 pnpm build:desktop --debug --bundles app # macOS
 pnpm build:ios:sim
 pnpm build:android --debug --target aarch64 --apk
