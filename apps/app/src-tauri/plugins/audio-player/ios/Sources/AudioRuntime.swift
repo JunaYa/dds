@@ -44,7 +44,6 @@ public final class AudioRuntime {
     private var activeItem: AVPlayerItem?
     private var saved = AudioSaved()
     private var failure: String?
-    private var downloading: Set<String> = []
     private var observer: Any?
     private var playbackObserver: NSKeyValueObservation?
     private var itemObserver: NSKeyValueObservation?
@@ -135,7 +134,7 @@ public final class AudioRuntime {
                 "position": player.currentItem == nil ? saved.position : finite(player.currentTime().seconds),
                 "duration": max(knownDuration, finite(player.currentItem?.duration.seconds ?? 0)), "repeat": saved.repeating,
                 "deadline": saved.deadline as Any? ?? NSNull(), "downloaded": saved.tracks.filter { FileManager.default.fileExists(atPath: mediaFile($0.id).path) }.map(\.id),
-                "downloading": Array(downloading), "error": failure as Any? ?? NSNull()]
+                "downloading": [String](), "error": failure as Any? ?? NSNull()]
     }
     public func execute(_ request: AudioRequest) throws {
         expire()
@@ -206,7 +205,7 @@ public final class AudioRuntime {
             saved.deadline = minutes > 0 ? Date().timeIntervalSince1970 * 1000 + minutes * 60000 : nil
         case "cache":
             guard let id = request.id, validID(id), saved.tracks.contains(where: { $0.id == id }),
-                !downloading.contains(id), let encoded = request.data, encoded.utf8.count <= 28 * 1024 * 1024,
+                let encoded = request.data, encoded.utf8.count <= 28 * 1024 * 1024,
                 let bytes = Data(base64Encoded: encoded), !bytes.isEmpty, bytes.count <= 20 * 1024 * 1024,
                 let expected = request.sha256,
                 SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == expected else { throw AudioFailure(message: "Audio checksum did not match.") }
@@ -215,34 +214,14 @@ public final class AudioRuntime {
             guard saved.trackId != id || player.currentItem == nil else { throw AudioFailure(message: "Stop this track before replacing its download.") }
             try bytes.write(to: destination, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         case "download":
-            guard let id = request.id, let track = saved.tracks.first(where: { $0.id == id }) else { throw AudioFailure(message: "Unknown audio track") }
-            download(track)
+            throw AudioFailure(message: "Only included audio is available for offline listening.")
         case "removeDownload":
-            guard let id = request.id, validID(id), !downloading.contains(id), !(id == saved.trackId && player.currentItem != nil) else { throw AudioFailure(message: "Stop this track before removing its download.") }
+            guard let id = request.id, validID(id), !(id == saved.trackId && player.currentItem != nil) else { throw AudioFailure(message: "Stop this track before removing its download.") }
             let file = mediaFile(id)
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         default: throw AudioFailure(message: "Unknown audio command")
         }
         persist(); nowPlaying()
-    }
-    private func download(_ track: AudioTrack) {
-        guard !downloading.contains(track.id) else { return }
-        downloading.insert(track.id)
-        let destination = mediaFile(track.id)
-        URLSession.shared.downloadTask(with: URL(string: track.url)!) { [weak self] temporary, response, error in
-            var message: String?
-            do {
-                if let error = error { throw error }
-                guard let temporary = temporary, let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-                    response?.url?.scheme == "https" else { throw AudioFailure(message: "Download failed") }
-                let size = try FileManager.default.attributesOfItem(atPath: temporary.path)[.size] as? NSNumber
-                guard let size = size, size.int64Value > 0, size.int64Value <= 200 * 1024 * 1024 else { throw AudioFailure(message: "Audio must be smaller than 200 MB.") }
-                if FileManager.default.fileExists(atPath: destination.path) { _ = try FileManager.default.replaceItemAt(destination, withItemAt: temporary) }
-                else { try FileManager.default.moveItem(at: temporary, to: destination) }
-            } catch { message = error.localizedDescription }
-            let result = message
-            DispatchQueue.main.async { self?.downloading.remove(track.id); self?.failure = result; self?.persist() }
-        }.resume()
     }
     private func expire() {
         if let deadline = saved.deadline, Date().timeIntervalSince1970 * 1000 >= deadline {

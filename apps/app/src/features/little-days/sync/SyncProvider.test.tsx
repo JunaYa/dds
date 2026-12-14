@@ -6,11 +6,14 @@ import { emptyWorkspace, type Workspace } from "../domain/model";
 import { trackChanges } from "./engine";
 const cloud = vi.hoisted(() => ({ pull: vi.fn(), push: vi.fn(), status: vi.fn(), app: {} as Record<string, unknown> }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+const platform = vi.hoisted(() => ({ ios: false }));
+vi.mock("../components/layout/ios-platform", () => ({ isIosApp: () => platform.ios }));
 vi.mock("./transport", () => ({ pull: cloud.pull, push: cloud.push, cloudStatus: cloud.status }));
 vi.mock("../hooks/useApp", () => ({ useApp: () => cloud.app }));
 const actor = "10000000-0000-4000-8000-000000000001";
 let data: Workspace, raw: string;
 beforeEach(() => {
+  platform.ios = false;
   vi.clearAllMocks(); localStorage.clear();
   localStorage.setItem("little-days.cloud-binding", JSON.stringify({provider:"icloud",account:"test"}));
   data = { ...emptyWorkspace(), children: [{id:"baby",name:"Baby",birthday:"2026-01-01"}],child:"baby",syncOwner:"icloud:test" };
@@ -21,8 +24,19 @@ beforeEach(() => {
   };
   cloud.pull.mockResolvedValue([]); cloud.push.mockResolvedValue(undefined);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 const render = () => renderHook(useCloudSync, { wrapper: SyncProvider });
+it("does not resume or enable a stored cloud binding in the iOS release", async () => {
+  platform.ios = true;
+  vi.stubEnv("DEV", false);
+  const view = render();
+  await act(async () => { await view.result.current.enable("icloud"); });
+  expect(view.result.current.binding).toBeNull();
+  expect(cloud.status).not.toHaveBeenCalled();
+  expect(cloud.pull).not.toHaveBeenCalled();
+  expect(cloud.push).not.toHaveBeenCalled();
+  expect(localStorage.getItem("little-days.cloud-binding")).not.toBeNull();
+});
 it("uploads only after reading cloud data and skips unchanged revisions", async () => {
   cloud.pull.mockResolvedValue([data.sync]);
   const view = render();

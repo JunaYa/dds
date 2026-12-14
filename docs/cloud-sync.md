@@ -1,5 +1,7 @@
 # Cloud synchronization
 
+The iOS App Store build uses local storage and manual backups. The iOS cloud connection steps below apply to development builds.
+
 Profile → Data and privacy → Cloud sync enables multi-device synchronization. Before creating a child, Settings also exposes Cloud sync. The user explicitly opts in before local records are uploaded. iOS defaults to iCloud; Alipan is available on native platforms. Accounts on different providers are separate stores, not a cross-cloud bridge. Using Alipan on both platforms allows cross-platform synchronization.
 
 ## Architecture and adding a provider

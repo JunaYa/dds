@@ -4,6 +4,8 @@ import { useApp } from "../hooks/useApp";
 import { useI18n } from "../i18n/useI18n";
 import { useQuickRecord } from "../quick-record/QuickRecordContext";
 import { supportsHaptics } from "../haptics/feedback";
+import { PrivacyPolicyLink } from "../privacy/PrivacyPolicyLink";
+import { cloudSyncAvailable } from "../sync/providers";
 import type { Page } from "../state/workspace-types";
 
 const groups: { title: string; items: { page: Page; title: string; description: string }[] }[] = [
@@ -36,11 +38,15 @@ export function My() {
             <span aria-hidden="true">›</span>
           </Button>
         )}
-        {group.items.filter(item => item.page !== "Interaction" || supportsHaptics() || status?.supported).map(item =>
+        {group.items.filter(item => {
+          if (item.page === "Cloud") return cloudSyncAvailable();
+          return item.page !== "Interaction" || supportsHaptics() || status?.supported;
+        }).map(item =>
           <Button unstyled className="profile-link" aria-haspopup="dialog" aria-label={tr(item.title)} key={item.page} onClick={() => setPage(item.page)}>
             <span><strong>{tr(item.title)}</strong><small>{tr(item.description)}</small></span>
             <span aria-hidden="true">›</span>
           </Button>)}
+        {group.title === "Data and privacy" && <PrivacyPolicyLink />}
       </div>
     </section>)}
   </div>;

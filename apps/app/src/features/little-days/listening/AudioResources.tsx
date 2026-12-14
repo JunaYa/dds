@@ -6,6 +6,7 @@ import { useAudio } from "~/audio/AudioProvider";
 import { bundledAudio, loadAudioCatalog, type AudioCatalog, type AudioResource } from "~/audio/catalog";
 import { trackSchema, type Track } from "~/audio/model";
 import { playTrack } from "~/audio/play-track";
+import { isIosApp } from "../components/layout/ios-platform";
 import { useI18n } from "../i18n/useI18n";
 
 export function AudioResources({ category, onPlayed }: { category?: Track["category"]; onPlayed?: () => void }) {
@@ -77,7 +78,7 @@ export function AudioResources({ category, onPlayed }: { category?: Track["categ
         <div className="audio-track-copy"><strong>{item.title}</strong><p>{item.artist} · {tr(item.category === "sleep" ? "Sleep sounds" : "Nursery rhymes")}</p></div>
         <div className="audio-track-actions">
           <Button variant="ghost" size="icon" aria-label={tr("Play")} title={tr("Play")} onClick={async () => { if (await send({ op: "play", id: item.id })) onPlayed?.(); }}><Icons.play aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon" aria-label={tr(state.downloaded.includes(item.id) ? "Remove download" : "Download")} title={tr(state.downloaded.includes(item.id) ? "Remove download" : "Download")} disabled={state.downloading.includes(item.id)} onClick={() => void send({ op: state.downloaded.includes(item.id) ? "removeDownload" : "download", id: item.id })}>{state.downloaded.includes(item.id) ? <Icons.check aria-hidden="true" /> : <Icons.download aria-hidden="true" />}</Button>
+          {(!isIosApp() || state.downloaded.includes(item.id)) && <Button variant="ghost" size="icon" aria-label={tr(state.downloaded.includes(item.id) ? "Remove download" : "Download")} title={tr(state.downloaded.includes(item.id) ? "Remove download" : "Download")} disabled={state.downloading.includes(item.id)} onClick={() => void send({ op: state.downloaded.includes(item.id) ? "removeDownload" : "download", id: item.id })}>{state.downloaded.includes(item.id) ? <Icons.check aria-hidden="true" /> : <Icons.download aria-hidden="true" />}</Button>}
         </div>
       </article>)}
   </section>;

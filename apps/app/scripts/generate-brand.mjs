@@ -9,6 +9,13 @@ execFileSync('pnpm', [
   'tauri', 'icon', '../../packages/brand/assets/little-days/app-icon.png',
   '--ios-color', '#FFF4E4',
 ], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+const iosMarketingIcon = join(root, 'src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
+if (process.platform === 'darwin' && existsSync(iosMarketingIcon)) {
+  execFileSync('swift', [
+    fileURLToPath(new URL('./opaque-ios-icon.swift', import.meta.url)),
+    iosMarketingIcon,
+  ], { stdio: 'inherit' });
+}
 copyFileSync(
   new URL('../src-tauri/icons/128x128.png', import.meta.url),
   new URL('../../../packages/brand/assets/little-days/app-icon-128.png', import.meta.url),

@@ -37,6 +37,8 @@ targets:
       - RecentRecord/AudioIntent.swift
       - RecentRecord/AudioWidget.swift
       - RecentRecord/RecentRecordWidget.swift
+      - path: RecentRecord/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - ../../plugins/native-navigation/ios/Sources/RecentRecordSnapshot.swift
     settings:
       base:
@@ -47,7 +49,7 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) AUDIO_WIDGET_EXTENSION
         SKIP_INSTALL: YES
         MARKETING_VERSION: 0.1.0
-        CURRENT_PROJECT_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: "1"
   dds_iOS:
     type: application
     platform: iOS
@@ -60,32 +62,13 @@ targets:
       - path: Assets.xcassets
       - path: Externals
       - path: dds_iOS
+        excludes: [Info.plist, dds_iOS.entitlements, PrivacyInfo.xcprivacy]
+      - path: dds_iOS/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: assets
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
-    info:
-      path: dds_iOS/Info.plist
-      properties:
-        LSRequiresIPhoneOS: true
-        UIBackgroundModes: [audio]
-        CFBundleLocalizations: [en, zh-Hans, zh-Hant]
-        NSLocalNetworkUsageDescription: 连接同一网络中的开发电脑，加载应用调试页面并实时更新。
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
-        UILaunchStoryboardName: LaunchScreen
-        UIRequiredDeviceCapabilities: [arm64, metal]
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0"
     entitlements:
       path: dds_iOS/dds_iOS.entitlements
       properties:
@@ -96,6 +79,8 @@ targets:
         RUST_LOG: info
     settings:
       base:
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: dds_iOS/Info.plist
         ENABLE_BITCODE: false
         SWIFT_OBJC_BRIDGING_HEADER: $(PROJECT_DIR)/../../plugins/audio-player/ios/include/AudioBridge.h
         ARCHS: [arm64]
@@ -105,6 +90,9 @@ targets:
         ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
       groups: [app]
+      configs:
+        debug:
+          INFOPLIST_FILE: $(DERIVED_FILE_DIR)/Info-Debug.plist
     dependencies:
       - target: RecentRecord
         embed: true
@@ -118,6 +106,16 @@ targets:
       - sdk: UIKit.framework
       - sdk: WebKit.framework
     preBuildScripts:
+      - name: Prepare Debug Info.plist
+        inputFiles:
+          - $(SRCROOT)/dds_iOS/Info.plist
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/Info-Debug.plist
+        script: |
+          set -eu
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+          /usr/bin/plutil -replace NSLocalNetworkUsageDescription -string '连接同一网络中的开发电脑，加载应用调试页面并实时更新。' "$SCRIPT_OUTPUT_FILE_0"
+          /usr/bin/plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$SCRIPT_OUTPUT_FILE_0"
       - script: pnpm tauri ios xcode-script -v --platform ${PLATFORM_DISPLAY_NAME:?} --sdk-root ${SDKROOT:?} --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration ${CONFIGURATION:?} ${FORCE_COLOR} ${ARCHS:?}
         name: Build Rust Code
         basedOnDependencyAnalysis: false

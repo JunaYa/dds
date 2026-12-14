@@ -7,10 +7,11 @@ import { deviceId } from "./device";
 import { cloudStatus, pull, push, type Provider } from "./transport";
 import { SyncContext, type Binding } from "./SyncContext";
 import { z } from "zod";
-import { providerSchema } from "./providers";
+import { cloudSyncAvailable, providerSchema } from "./providers";
 const KEY = "little-days.cloud-binding";
 const bindingSchema = z.object({ provider: providerSchema, account: z.string().min(1) });
 function loadBinding(): Binding | null {
+  if (!cloudSyncAvailable()) return null;
   try { return bindingSchema.parse(JSON.parse(localStorage.getItem(KEY) ?? "null")); } catch { return null; }
 }
 export function SyncProvider({ children }: { children: ReactNode }) {
@@ -75,6 +76,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [binding, sync]);
   useEffect(() => () => { generation.current++; }, []);
   const enable = async (provider: Provider) => {
+    if (!cloudSyncAvailable()) return;
     setError("");
     try {
       if (working.current) throw Error("Wait for the current sync to finish.");

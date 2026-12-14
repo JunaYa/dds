@@ -22,6 +22,7 @@
     "start:ios:sim": "pnpm --filter @little-days/app run start:ios:sim",
     "start:ios:device": "pnpm --filter @little-days/app run start:ios:device",
     "build:ios": "pnpm --filter @little-days/app run build:ios",
+    "build:ios:store": "pnpm --filter @little-days/app run build:ios:store",
     "build:ios:sim": "pnpm --filter @little-days/app run build:ios:sim",
     "init:android": "pnpm --filter @little-days/app run init:android",
     "dev:android": "pnpm --filter @little-days/app run dev:android",

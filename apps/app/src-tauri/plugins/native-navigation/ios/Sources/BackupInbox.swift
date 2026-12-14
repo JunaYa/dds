@@ -21,7 +21,7 @@ enum BackupInbox {
         return folder
     }
     private static func files() throws -> [URL] {
-        try FileManager.default.contentsOfDirectory(at: directory(), includingPropertiesForKeys: [.creationDateKey])
+        try FileManager.default.contentsOfDirectory(at: directory(), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
     static func capture(_ raw: String) throws {

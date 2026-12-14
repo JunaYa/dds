@@ -9,10 +9,10 @@
     <string>zh-Hant</string>
   </array>
   <key>NSCameraUsageDescription</key>
-  <string>拍摄票据或照片，快速创建事件与生活记录。</string>
+  <string>拍摄照片作为宝宝照护记录的附件。</string>
   <key>NSPhotoLibraryUsageDescription</key>
-  <string>选择照片作为记录附件，或识别照片中的事件信息。</string>
+  <string>选取照片作为宝宝照护记录的附件。</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>录制语音来填写护理记录，或拍摄带声音的视频。</string>
+  <string>录制语音以填写宝宝照护记录。</string>
 </dict>
 </plist>

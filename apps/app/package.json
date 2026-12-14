@@ -23,6 +23,7 @@
     "start:ios:sim": "xcrun simctl launch booted com.dds.app",
     "start:ios:device": "xcrun devicectl device process launch --device \"JunaYa的iPhone\" com.junaya.littledays.dev",
     "build:ios": "tauri ios build",
+    "build:ios:store": "node scripts/build-ios-store.mjs",
     "build:ios:sim": "node scripts/build-ios-simulator.mjs",
     "init:android": "node scripts/init-android.mjs",
     "dev:android": "node scripts/android.mjs dev",

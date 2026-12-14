@@ -34,6 +34,13 @@ function choose(name: string) {
 function changeSystem(dark: boolean) {
   act(() => { systemDark = dark; listeners.forEach((listener) => listener()); });
 }
+it("opens the bundled privacy policy before a profile exists", () => {
+  openSettings();
+  fireEvent.click(screen.getByRole("button", { name: "Privacy policy" }));
+  const policy = screen.getByTitle("Privacy policy");
+  expect(screen.getByRole("dialog", { name: "Privacy policy" })).toContainElement(policy);
+  expect(policy.getAttribute("src")).toMatch(/privacy.*#en$/);
+});
 it("persists appearance before a child exists and restores it on remount", () => {
   openSettings();
   choose("Dark");

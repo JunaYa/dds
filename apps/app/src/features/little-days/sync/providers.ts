@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { isIosApp } from "../components/layout/ios-platform";
+
+export function cloudSyncAvailable() {
+  return import.meta.env.DEV || !isIosApp();
+}
 
 interface ProviderDefinition {
   label: string;

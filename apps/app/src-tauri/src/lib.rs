@@ -25,10 +25,11 @@ pub fn run() {
         });
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_native_navigation::init());
+    #[cfg(any(not(target_os = "ios"), debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_cloud_sync::init());
 
     builder
         .plugin(tauri_plugin_audio_player::init())
-        .plugin(tauri_plugin_cloud_sync::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())

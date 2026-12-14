@@ -14,9 +14,16 @@ import { conflictKey, conflicts, versionKey, materialize } from "./engine";
 import { saveBackupFile } from "../backup/files";
 import { exportBackup } from "../backup/backup";
 
-import { availableProviders, providerDefinition } from "./providers";
+import { availableProviders, cloudSyncAvailable, providerDefinition } from "./providers";
 
 export function CloudSettings() {
+  const { tr } = useI18n();
+  if (!cloudSyncAvailable()) return <p>{tr("Cloud sync is unavailable in this version. You can export and restore backups.")}</p>;
+  if (!isTauri()) return <p>{tr("Cloud sync is available in the installed app.")}</p>;
+  return <InstalledCloudSettings />;
+}
+
+function InstalledCloudSettings() {
   const { data, session } = useApp();
   const { tr } = useI18n();
   const sync = useCloudSync();
@@ -33,7 +40,7 @@ export function CloudSettings() {
   useEffect(() => {
     let disposed = false;
     setReady(false); setConfigured(true); setError(""); setConfirmed(false);
-    if (isTauri()) void cloudStatus(provider).then(status => {
+    void cloudStatus(provider).then(status => {
       if (!disposed) { setReady(status.connected); setConfigured(status.configured); }
     }).catch(cause => { if (!disposed) setError(String(cause)); });
     return () => { disposed = true; };
@@ -58,7 +65,6 @@ export function CloudSettings() {
   if (data?.sync && !needsReview) {
     try { materialize(data, data.sync); } catch { needsReview = true; }
   }
-  if (!isTauri()) return <p>{tr("Cloud sync is available in the installed app.")}</p>;
   return <div className="settings-page cloud-settings">
     <section className="settings-section">
       <h2>{tr("Cloud sync")}</h2>

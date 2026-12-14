@@ -11,6 +11,7 @@ final class AudioRuntimeTests: XCTestCase {
         let track = AudioTrack(id: "native-test", title: "Native audio test", artist: "Test", category: "sleep", url: "https://example.com/native-test.wav", sourcePage: nil, license: "Original test fixture", lyrics: "")
         var catalog = AudioRequest(op: "catalog"); catalog.tracks = [track]
         try engine.execute(catalog)
+        XCTAssertThrowsError(try engine.execute(AudioRequest(op: "download", id: track.id)))
         try engine.execute(AudioRequest(op: "stop"))
         try engine.execute(AudioRequest(op: "removeDownload", id: track.id))
         let rate = 8000, samples = 8000
