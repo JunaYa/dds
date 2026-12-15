@@ -26,10 +26,10 @@ pub(super) async fn poll_auth<R: Runtime>(cloud: &Cloud<R>) -> Result<bool, Stri
     credential.account = text(&drive,"user_id")?.into();
     credential.drive = text(&drive,"default_drive_id")?.into();
     credential.parent = drive["folder_id"].as_str().unwrap_or("root").into();
-    cloud.save_secret(Some(serde_json::to_string(&credential).map_err(|_| "Could not save authorization")?))?;
+    cloud.save_secret(SecretSlot::Alipan, Some(serde_json::to_string(&credential).map_err(|_| "Could not save authorization")?))?;
     Ok(true)
 }
 pub(super) async fn disconnect<R: Runtime>(cloud: &Cloud<R>) -> Result<(), String> {
     *cloud.pending.lock().await = None;
-    cloud.save_secret(None)
+    cloud.save_secret(SecretSlot::Alipan, None)
 }

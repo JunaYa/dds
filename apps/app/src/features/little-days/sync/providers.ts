@@ -8,7 +8,7 @@ export function cloudSyncAvailable() {
 interface ProviderDefinition {
   label: string;
   platforms: readonly ("ios" | "other")[];
-  authorization: "system" | "qr";
+  authorization: "system" | "qr" | "webview";
   setupMessage: string;
   authorizationNote?: string;
   connectLabel: string;
@@ -16,6 +16,7 @@ interface ProviderDefinition {
   disconnectLabel: string;
   qrInstruction?: string;
   qrLabel?: string;
+  webviewInstruction?: string;
 }
 
 export const providers = {
@@ -39,6 +40,17 @@ export const providers = {
     disconnectLabel: "Disconnect Alipan",
     qrInstruction: "Scan with Alipan to authorize this app. This code expires in three minutes.",
     qrLabel: "Alipan authorization QR code",
+  },
+  alipan_web: {
+    label: "Alipan (web login)",
+    platforms: ["ios", "other"],
+    authorization: "webview",
+    setupMessage: "Alipan web login is not enabled in this build. It is only available in personal builds.",
+    authorizationNote: "Uses your Alipan web session. This is an unofficial personal-use option; Alipan may change or block it at any time. Sign in again if the session expires.",
+    connectLabel: "Open Alipan web login",
+    reconnectLabel: "Sign in to Alipan web again",
+    disconnectLabel: "Disconnect Alipan web",
+    webviewInstruction: "Finish signing in to Alipan in the window that opened. Close it to cancel.",
   },
 } satisfies Record<string, ProviderDefinition>;
 

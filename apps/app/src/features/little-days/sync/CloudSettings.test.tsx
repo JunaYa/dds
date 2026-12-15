@@ -46,3 +46,38 @@ it("offers both providers on iOS and switches authorization by capability", asyn
   fireEvent.click(screen.getByRole("button", {name:"Cancel"}));
   expect(screen.queryByAltText("Alipan authorization QR code")).not.toBeInTheDocument();
 });
+
+it("runs webview authorization without a QR code and finishes when native login completes", async () => {
+  cloud.status.mockResolvedValue({ configured: true, connected: false });
+  render(<CloudSettings />);
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "alipan_web" } });
+  cloud.begin.mockResolvedValue({ url: "https://www.alipan.com/sign/in", expiresAt: Date.now() / 1000 + 600 });
+  cloud.poll.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Open Alipan web login" }));
+  await screen.findByText(/Finish signing in to Alipan/);
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(cloud.begin).toHaveBeenCalledWith("alipan_web");
+  await screen.findByRole("button", { name: "Sign in to Alipan web again" }, { timeout: 4000 });
+});
+
+it("shows a cancelled web login as an error and allows retrying", async () => {
+  cloud.status.mockResolvedValue({ configured: true, connected: false });
+  render(<CloudSettings />);
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "alipan_web" } });
+  cloud.begin.mockResolvedValue({ url: "https://www.alipan.com/sign/in", expiresAt: Date.now() / 1000 + 600 });
+  cloud.poll.mockRejectedValueOnce(new Error("Web login was cancelled"));
+  fireEvent.click(await screen.findByRole("button", { name: "Open Alipan web login" }));
+  await screen.findByText(/Finish signing in to Alipan/);
+  const alert = await screen.findByRole("alert", {}, { timeout: 3000 });
+  expect(alert).toHaveTextContent(/Web login was cancelled/);
+  expect(await screen.findByRole("button", { name: "Open Alipan web login" })).toBeEnabled();
+  expect(cloud.disconnect).not.toHaveBeenCalled();
+});
+
+it("shows the setup message when the build does not include web login", async () => {
+  cloud.status.mockResolvedValue({ configured: false, connected: false });
+  render(<CloudSettings />);
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "alipan_web" } });
+  await screen.findByText(/only available in personal builds/);
+  expect(screen.queryByRole("button", { name: "Open Alipan web login" })).not.toBeInTheDocument();
+});

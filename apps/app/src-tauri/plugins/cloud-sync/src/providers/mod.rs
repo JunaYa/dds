@@ -20,11 +20,13 @@ pub(super) trait CloudProvider<R: Runtime>: Send + Sync {
 }
 
 mod alipan;
+mod alipan_web;
 mod icloud;
 
 pub(super) fn get<R: Runtime>(id: &str) -> Result<&'static dyn CloudProvider<R>, String> {
     match id {
         "alipan" => Ok(&alipan::Alipan),
+        "alipan_web" => Ok(&alipan_web::AlipanWeb),
         "icloud" => Ok(&icloud::ICloud),
         _ => Err("Unknown cloud provider".into()),
     }
@@ -36,6 +38,7 @@ mod tests {
     #[test]
     fn registry_rejects_unknown_providers() {
         assert!(get::<tauri::Wry>("alipan").is_ok());
+        assert!(get::<tauri::Wry>("alipan_web").is_ok());
         assert!(get::<tauri::Wry>("icloud").is_ok());
         assert!(get::<tauri::Wry>("other").is_err());
         assert!(get::<tauri::Wry>("").is_err());

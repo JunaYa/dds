@@ -14,6 +14,9 @@ edition = "2021"
 name = "dds_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+alipan-web = ["tauri-plugin-cloud-sync/alipan-web"]
+
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }
 

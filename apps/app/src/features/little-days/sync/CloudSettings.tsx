@@ -33,7 +33,7 @@ function InstalledCloudSettings() {
   const [configured, setConfigured] = useState(true);
   const [error, setError] = useState("");
   const [authorizing, setAuthorizing] = useState(false);
-  const [qr, setQr] = useState<{ url: string; expiresAt: number } | null>(null);
+  const [authorization, setAuthorization] = useState<{ url: string; expiresAt: number } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -46,20 +46,23 @@ function InstalledCloudSettings() {
     return () => { disposed = true; };
   }, [provider]);
   useEffect(() => {
-    if (!qr) return;
+    if (!authorization) return;
+    const pollDelay = definition.authorization === "webview" ? 1000 : 3000;
     let disposed = false, timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
-        if (Date.now() >= qr.expiresAt * 1000) throw Error("Authorization code expired");
+        if (Date.now() >= authorization.expiresAt * 1000) {
+          throw Error(definition.authorization === "webview" ? "Web login expired" : "Authorization code expired");
+        }
         const connected = await pollAuthorization(provider);
         if (disposed) return;
-        if (connected) { setQr(null); setReady(true); }
-        else timer = setTimeout(poll, 3000);
-      } catch (cause) { if (!disposed) { setError(String(cause)); setQr(null); } }
+        if (connected) { setAuthorization(null); setReady(true); }
+        else timer = setTimeout(poll, pollDelay);
+      } catch (cause) { if (!disposed) { setError(String(cause)); setAuthorization(null); } }
     };
-    timer = setTimeout(poll, 3000);
+    timer = setTimeout(poll, pollDelay);
     return () => { disposed = true; clearTimeout(timer); };
-  }, [qr, provider]);
+  }, [authorization, provider, definition.authorization]);
   const pending = data?.sync ? conflicts(data.sync) : [];
   let needsReview = pending.length > 0;
   if (data?.sync && !needsReview) {
@@ -70,23 +73,26 @@ function InstalledCloudSettings() {
       <h2>{tr("Cloud sync")}</h2>
       <p>{tr("Sync child profiles, records, photos, record types and supplies. Timers and device preferences stay on this device.")}</p>
       <label className="form-field">{tr("Cloud service")}
-        <NativeSelect value={provider} disabled={!!sync.binding || authorizing || !!qr} onChange={event => setProvider(event.target.value as Provider)}>
+        <NativeSelect value={provider} disabled={!!sync.binding || authorizing || !!authorization} onChange={event => setProvider(event.target.value as Provider)}>
           {availableProviders(isIosApp()).map(id => <option key={id} value={id}>{tr(providerDefinition(id).label)}</option>)}
         </NativeSelect>
       </label>
       <p>{tr("Devices using the same cloud account sync together. iCloud and Alipan do not sync with each other.")}</p>
       {!configured && <p role="status">{tr(definition.setupMessage)}</p>}
       {definition.authorizationNote && <p>{tr(definition.authorizationNote)}</p>}
-      {!sync.binding && definition.authorization === "qr" && configured && !qr && <Button disabled={authorizing} onClick={async () => {
+      {!sync.binding && definition.authorization !== "system" && configured && !authorization && <Button disabled={authorizing} onClick={async () => {
         setAuthorizing(true); setError("");
-        try { setQr(await beginAuthorization(provider)); }
+        try { setAuthorization(await beginAuthorization(provider)); }
         catch (cause) { setError(String(cause)); }
         finally { setAuthorizing(false); }
       }}>{tr(ready ? definition.reconnectLabel : definition.connectLabel)}</Button>}
-      {qr && <div className="cloud-authorization">
-        <p>{tr(definition.qrInstruction ?? "")}</p>
-        <img src={qr.url} alt={tr(definition.qrLabel ?? definition.label)} width={220} height={220} referrerPolicy="no-referrer" />
-        <Button variant="outline" onClick={() => setQr(null)}>{tr("Cancel")}</Button>
+      {authorization && <div className="cloud-authorization">
+        {definition.authorization === "qr" && <>
+          <p>{tr(definition.qrInstruction ?? "")}</p>
+          <img src={authorization.url} alt={tr(definition.qrLabel ?? definition.label)} width={220} height={220} referrerPolicy="no-referrer" />
+        </>}
+        {definition.authorization === "webview" && <p role="status">{tr(definition.webviewInstruction ?? "")}</p>}
+        <Button variant="outline" onClick={() => setAuthorization(null)}>{tr("Cancel")}</Button>
       </div>}
       {!sync.binding && <>
         <label className="backup-confirm"><NativeInput type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{tr("Upload this device’s records to this account and merge changes from my other devices.")}</label>
@@ -114,7 +120,7 @@ function InstalledCloudSettings() {
           await saveBackupFile(exportBackup(workspaceSchema.parse(JSON.parse(previous))));
         } catch { setError(tr("Could not export. Please try again.")); }
       }}>{tr("Export pre-sync recovery copy")}</Button>
-      {!sync.binding && definition.authorization === "qr" && ready && <Button variant="outline" onClick={async () => {
+      {!sync.binding && definition.authorization !== "system" && ready && <Button variant="outline" onClick={async () => {
         try { await disconnectProvider(provider); setReady(false); } catch (cause) { setError(String(cause)); }
       }}>{tr(definition.disconnectLabel)}</Button>}
     </section>
