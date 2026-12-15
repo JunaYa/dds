@@ -96,3 +96,23 @@ A debounce sends local edits; a 30-second foreground poll finds remote edits. Ne
 Tests cover three-way convergence, idempotence, edit/delete conflicts, stale-replica deletion replay, structural reference conflicts, portable backups, edits during download, pause during download, account mismatch and network failures. Native unit tests reject unsafe object URLs and malformed filenames.
 
 Live acceptance test with synthetic data: connect two clean devices to one provider/account, create independent records offline, reconnect, edit the same record on both while offline, resolve the conflict, delete on one and reconnect a stale third replica, switch cloud accounts, expire/revoke authorization, and retry an interrupted upload. Repeat with photos and verify exported recovery copies. Do not use personal baby records for initial provider validation.
+
+### Alipan web session (opt-in personal builds)
+
+Personal builds without an Alipan developer App ID can optionally enable the `alipan_web` provider via the Cargo feature `alipan-web` (disabled by default and never enabled in App Store or public store builds):
+
+```sh
+pnpm tauri dev --features alipan-web
+pnpm tauri build --features alipan-web
+```
+
+No `cloud-sync.config.local.json` entry is required. When the feature is disabled, `alipan_web` stays registered as an unconfigured stub (`configured: false`) and rejects login or sync requests.
+
+- **Isolation and storage**: Credentials are stored in the dedicated `"alipan_web"` secure-storage slot (`keyring` on desktop, `ThisDeviceOnly` Keychain on iOS, Keystore AES-GCM file on Android), separate from the official `"alipan"` slot. Login runs in an isolated WebView (`incognito` window with no Tauri capability on desktop, non-persistent `WKWebView` on iOS, and AndroidX WebKit Multi-Profile on Android).
+- **Risks**: This channel relies on Alipan's unofficial web session endpoints, which may conflict with Alipan's terms of service or change/block requests without notice. Use it for personal self-hosted builds only.
+- **Known limits**:
+  - Web session tokens rotate on refresh (serialized under a session lock and persisted before use). When the refresh token is revoked or expires, re-authentication in the web login view is required.
+  - Android requires Android System WebView with `WebViewFeature.MULTI_PROFILE` support (WebView 110+); older WebViews report unavailability instead of falling back to shared cookie storage.
+  - On iOS, cloud sync UI remains restricted to development builds (`cloudSyncAvailable()`).
+
+Design and protocol capture details: [alipan-web-session-design.md](alipan-web-session-design.md) and [alipan-web-protocol.md](alipan-web-protocol.md).
