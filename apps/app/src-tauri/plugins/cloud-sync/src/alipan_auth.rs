@@ -31,5 +31,13 @@ pub(super) async fn poll_auth<R: Runtime>(cloud: &Cloud<R>) -> Result<bool, Stri
 }
 pub(super) async fn disconnect<R: Runtime>(cloud: &Cloud<R>) -> Result<(), String> {
     *cloud.pending.lock().await = None;
-    cloud.save_secret(SecretSlot::Alipan, None)
+    if let Ok(Some(raw)) = cloud.secret(SecretSlot::Alipan) {
+        if let Ok(cred) = serde_json::from_str::<Credential>(&raw) {
+            if let Ok(cache) = cloud.sync_cache("alipan", &cred.account) {
+                cache.clear();
+            }
+        }
+    }
+    cloud.save_secret(SecretSlot::Alipan, None)?;
+    cloud.clear_vault_key_for_provider("alipan")
 }

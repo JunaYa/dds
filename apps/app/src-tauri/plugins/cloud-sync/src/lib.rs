@@ -10,6 +10,8 @@ mod alipan_auth;
 #[cfg(feature = "alipan-web")]
 mod alipan_web;
 mod providers;
+pub(crate) mod sharding;
+pub(crate) mod vault;
 const MAX_BYTES: usize = 20 * 1024 * 1024;
 const API: &str = "https://openapi.alipan.com";
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
@@ -19,14 +21,16 @@ fn client_id() -> Result<&'static str, String> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum SecretSlot {
     Alipan,
-    #[allow(dead_code)]
+    #[cfg_attr(not(feature = "alipan-web"), allow(dead_code))]
     AlipanWeb,
+    VaultKey,
 }
 impl SecretSlot {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Alipan => "alipan",
             Self::AlipanWeb => "alipan_web",
+            Self::VaultKey => "vault_key",
         }
     }
 }
@@ -37,8 +41,6 @@ struct Cloud<R: Runtime> {
     client: reqwest::Client,
     pending: Mutex<Option<Pending>>,
     operations: Mutex<()>,
-    #[cfg(feature = "alipan-web")]
-    #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(dead_code))]
     pub(crate) app: tauri::AppHandle<R>,
     #[cfg(feature = "alipan-web")]
     pub(crate) web_session: Mutex<()>,
@@ -79,6 +81,18 @@ impl<R: Runtime> Cloud<R> {
     }
     async fn api(&self, token: &Credential, path: &str, body: Value) -> Result<Value, String> {
         self.json(self.client.post(format!("{API}{path}")).bearer_auth(&token.access_token).json(&body)).await
+    }
+    pub(crate) fn sync_cache(&self, provider: &str, account: &str) -> Result<sharding::LocalSyncCache, String> {
+        let base = self
+            .app
+            .path()
+            .app_cache_dir()
+            .map_err(|_| "Sync cache directory is unavailable".to_string())?;
+        let hash = format!("{:x}", Sha256::digest(account.as_bytes()));
+        Ok(sharding::LocalSyncCache::new(
+            base.join("little-days-cloud-cache")
+                .join(format!("{provider}-{}", &hash[..16])),
+        ))
     }
     #[cfg(target_os = "ios")]
     async fn icloud(&self, method: &str, args: Value) -> Result<Value, String> {
@@ -135,6 +149,30 @@ async fn push<R: Runtime>(_app: tauri::AppHandle<R>, cloud: State<'_, Cloud<R>>,
     let _guard = cloud.operations.lock().await;
     adapter.push(&cloud, &account, &name, &content).await
 }
+#[tauri::command]
+async fn vault_status<R: Runtime>(_app: tauri::AppHandle<R>, cloud: State<'_, Cloud<R>>, provider: String) -> Result<Value, String> {
+    providers::get::<R>(&provider)?.vault_status(&cloud).await
+}
+#[tauri::command]
+async fn vault_setup<R: Runtime>(_app: tauri::AppHandle<R>, cloud: State<'_, Cloud<R>>, provider: String, passphrase: Option<String>) -> Result<Value, String> {
+    let adapter = providers::get::<R>(&provider)?;
+    let _guard = cloud.operations.lock().await;
+    adapter.vault_setup(&cloud, passphrase).await
+}
+#[tauri::command]
+async fn vault_unlock<R: Runtime>(_app: tauri::AppHandle<R>, cloud: State<'_, Cloud<R>>, provider: String, passphrase: String) -> Result<Value, String> {
+    let adapter = providers::get::<R>(&provider)?;
+    let _guard = cloud.operations.lock().await;
+    adapter.vault_unlock(&cloud, passphrase).await
+}
+#[tauri::command]
+async fn backup_push<R: Runtime>(_app: tauri::AppHandle<R>, cloud: State<'_, Cloud<R>>, provider: String, account: String, content: String) -> Result<Value, String> {
+    let adapter = providers::get::<R>(&provider)?;
+    if content.len() > MAX_BYTES { return Err("Backup data exceeds 20 MB".into()); }
+    if serde_json::from_str::<Value>(&content).is_err() { return Err("Invalid backup data".into()); }
+    let _guard = cloud.operations.lock().await;
+    adapter.backup_push(&cloud, &account, &content).await
+}
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_cloud_sync);
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -148,7 +186,6 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 client: reqwest::Client::builder().timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none()).build()?,
                 pending: Mutex::new(None),
                 operations: Mutex::new(()),
-                #[cfg(feature = "alipan-web")]
                 app: app.clone(),
                 #[cfg(feature = "alipan-web")]
                 web_session: Mutex::new(()),
@@ -160,7 +197,18 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![status, begin_auth, poll_auth, disconnect, pull, push]).build()
+        .invoke_handler(tauri::generate_handler![
+            status,
+            begin_auth,
+            poll_auth,
+            disconnect,
+            pull,
+            push,
+            vault_status,
+            vault_setup,
+            vault_unlock,
+            backup_push
+        ]).build()
 }
 
 #[cfg(test)]
@@ -175,5 +223,6 @@ mod slot_tests {
     fn slot_names_are_fixed_and_distinct() {
         assert_eq!(SecretSlot::Alipan.as_str(), "alipan");
         assert_eq!(SecretSlot::AlipanWeb.as_str(), "alipan_web");
+        assert_eq!(SecretSlot::VaultKey.as_str(), "vault_key");
     }
 }

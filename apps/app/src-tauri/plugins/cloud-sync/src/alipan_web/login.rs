@@ -474,7 +474,13 @@ pub(crate) async fn disconnect<R: Runtime>(cloud: &Cloud<R>) -> Result<(), Strin
     close_for(cloud);
     *cloud.web_login.lock().await = None;
     let _guard = cloud.web_session.lock().await;
-    cloud.save_web_credential(None)
+    if let Ok(Some(cred)) = cloud.load_web_credential() {
+        if let Ok(cache) = cloud.sync_cache("alipan_web", &cred.account) {
+            cache.clear();
+        }
+    }
+    cloud.save_web_credential(None)?;
+    cloud.clear_vault_key_for_provider("alipan_web")
 }
 
 #[cfg(test)]

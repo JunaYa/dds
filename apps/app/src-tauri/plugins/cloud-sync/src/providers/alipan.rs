@@ -29,4 +29,18 @@ impl<R: Runtime> CloudProvider<R> for Alipan {
             Ok(json!({"name":name}))
         })
     }
+    fn vault_status<'a>(&self, cloud: &'a Cloud<R>) -> CloudResult<'a, Value> {
+        Box::pin(cloud.ali_vault_status())
+    }
+    fn vault_setup<'a>(&self, cloud: &'a Cloud<R>, passphrase: Option<String>) -> CloudResult<'a, Value> {
+        Box::pin(cloud.ali_vault_setup(passphrase))
+    }
+    fn vault_unlock<'a>(&self, cloud: &'a Cloud<R>, passphrase: String) -> CloudResult<'a, Value> {
+        Box::pin(cloud.ali_vault_unlock(passphrase))
+    }
+    fn backup_push<'a>(&self, cloud: &'a Cloud<R>, account: &'a str, content: &'a str) -> CloudResult<'a, Value> {
+        Box::pin(async move {
+            cloud.ali_backup_push(&cloud.credentials(Some(account))?, content).await
+        })
+    }
 }

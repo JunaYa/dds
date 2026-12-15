@@ -25,3 +25,44 @@ export async function pollAuthorization(provider: Provider) {
 export async function disconnectProvider(provider: Provider) {
   await invoke("plugin:cloud-sync|disconnect", { provider });
 }
+
+export const vaultStatusSchema = z.object({
+  state: z.enum(["disconnected", "uninitialized", "locked", "unlocked", "unsupported"]),
+  keyId: z.string().optional(),
+});
+export type VaultStatus = z.infer<typeof vaultStatusSchema>;
+export const vaultSetupSchema = z.object({
+  state: z.literal("unlocked"),
+  keyId: z.string(),
+  recoveryCode: z.string().optional(),
+});
+export const vaultUnlockSchema = z.object({
+  state: z.literal("unlocked"),
+  keyId: z.string(),
+});
+export const backupPushSchema = z.object({
+  name: z.string().min(1),
+  folder: z.string().min(1),
+});
+
+export async function vaultStatus(provider: Provider) {
+  return vaultStatusSchema.parse(await invoke("plugin:cloud-sync|vault_status", { provider }));
+}
+export async function setupVault(provider: Provider, passphrase?: string) {
+  return vaultSetupSchema.parse(
+    await invoke("plugin:cloud-sync|vault_setup", {
+      provider,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  );
+}
+export async function unlockVault(provider: Provider, passphrase: string) {
+  return vaultUnlockSchema.parse(
+    await invoke("plugin:cloud-sync|vault_unlock", { provider, passphrase }),
+  );
+}
+export async function pushCloudBackup(provider: Provider, account: string, content: string) {
+  return backupPushSchema.parse(
+    await invoke("plugin:cloud-sync|backup_push", { provider, account, content }),
+  );
+}

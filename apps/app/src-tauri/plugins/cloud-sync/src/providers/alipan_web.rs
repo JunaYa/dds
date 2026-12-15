@@ -32,14 +32,34 @@ impl<R: Runtime> CloudProvider<R> for AlipanWeb {
     fn disconnect<'a>(&self, _cloud: &'a Cloud<R>) -> CloudResult<'a, ()> {
         Box::pin(async { Err(DISABLED_ERROR.into()) })
     }
+    fn vault_status<'a>(&self, _cloud: &'a Cloud<R>) -> CloudResult<'a, Value> {
+        Box::pin(async { Ok(json!({"state": "unsupported"})) })
+    }
+    fn vault_setup<'a>(&self, _cloud: &'a Cloud<R>, _passphrase: Option<String>) -> CloudResult<'a, Value> {
+        Box::pin(async { Err(DISABLED_ERROR.into()) })
+    }
+    fn vault_unlock<'a>(&self, _cloud: &'a Cloud<R>, _passphrase: String) -> CloudResult<'a, Value> {
+        Box::pin(async { Err(DISABLED_ERROR.into()) })
+    }
+    fn backup_push<'a>(&self, _cloud: &'a Cloud<R>, _account: &'a str, _content: &'a str) -> CloudResult<'a, Value> {
+        Box::pin(async { Err(DISABLED_ERROR.into()) })
+    }
 }
 
 #[cfg(feature = "alipan-web")]
+use std::collections::{HashMap, HashSet};
+#[cfg(feature = "alipan-web")]
 use reqwest::header::REFERER;
 #[cfg(feature = "alipan-web")]
-use crate::alipan::{paginate, pull_candidates, signed_url, snapshot_name, verify_snapshot, SYNC_FOLDER};
+use crate::alipan::{
+    available_file_names, backup_file_name, blob_items_map, find_file_in_items,
+    find_folder_in_items, is_blob_file, is_shard_file, paginate, parse_manifest, pull_candidates,
+    resolve_passphrase, shard_candidates, signed_url, verify_snapshot, APP_FOLDER, BACKUPS_FOLDER,
+    BLOBS_SUBFOLDER, CHECKPOINTS_SUBFOLDER, MANIFEST_MAX_BYTES, MAX_PULL_BYTES, MAX_PULL_FILES,
+    META_SUBFOLDER, OPS_SUBFOLDER, ROOT_FOLDER, SYNC_FOLDER, SYNC_SUBFOLDER,
+};
 #[cfg(feature = "alipan-web")]
-use crate::alipan_web::{api, hashing, login, protocol, WebCredential};
+use crate::alipan_web::{api, login, protocol, WebCredential};
 
 #[cfg(feature = "alipan-web")]
 pub(crate) fn oss_get(
@@ -71,6 +91,7 @@ pub(crate) fn oss_put(
 pub(crate) enum CreateOutcome {
     Rapid,
     PreHashMatched,
+    Exist,
     Upload {
         file_id: String,
         upload_id: String,
@@ -85,6 +106,9 @@ pub(crate) fn classify_create(status: u16, body: &Value) -> Result<CreateOutcome
     }
     if !(200..300).contains(&status) {
         return Err(api::map_status(status, &[]));
+    }
+    if body["exist"].as_bool() == Some(true) {
+        return Ok(CreateOutcome::Exist);
     }
     if body["rapid_upload"].as_bool() == Some(true) {
         return Ok(CreateOutcome::Rapid);
@@ -124,68 +148,56 @@ async fn list_files<R: Runtime>(
 }
 
 #[cfg(feature = "alipan-web")]
-async fn ensure_folder<R: Runtime>(
+async fn find_child_folder<R: Runtime>(
     cloud: &Cloud<R>,
     cred: WebCredential,
-) -> Result<(String, WebCredential), String> {
-    let find = |items: Vec<Value>| -> Result<Option<String>, String> {
-        let matching: Vec<_> = items
-            .into_iter()
-            .filter(|item| item["name"] == SYNC_FOLDER && item["type"] == "folder")
-            .collect();
-        if matching.len() > 1 {
-            return Err("Multiple Little days sync folders found".into());
-        }
-        matching
-            .first()
-            .map(|v| text(v, "file_id").map(str::to_owned))
-            .transpose()
-    };
-
-    let (items, mut cred) = list_files(cloud, cred, "root").await?;
-    let folder_id = if let Some(id) = find(items)? {
-        id
-    } else {
-        let body = json!({
-            "drive_id": cred.drive_id,
-            "parent_file_id": "root",
-            "name": SYNC_FOLDER,
-            "type": "folder",
-            "check_name_mode": "refuse",
-        });
-        match api::call(cloud, cred.clone(), protocol::CREATE_URL, body).await {
-            Ok((created, updated)) => {
-                cred = updated;
-                text(&created, "file_id")?.to_owned()
-            }
-            Err(error) => {
-                let (retry_items, updated) = list_files(cloud, cred, "root").await?;
-                cred = updated;
-                find(retry_items)?.ok_or(error)?
-            }
-        }
-    };
-
-    if cred.sync_folder_id.as_deref() != Some(folder_id.as_str()) {
-        let _guard = cloud.web_session.lock().await;
-        if let Some(mut stored) = cloud.load_web_credential()? {
-            if stored.account == cred.account {
-                stored.sync_folder_id = Some(folder_id.clone());
-                cloud.save_web_credential(Some(&stored))?;
-            }
-        }
-        cred.sync_folder_id = Some(folder_id.clone());
-    }
-
-    Ok((folder_id, cred))
+    parent_id: &str,
+    name: &str,
+) -> Result<(Option<String>, WebCredential), String> {
+    let (items, cred) = list_files(cloud, cred, parent_id).await?;
+    let found = find_folder_in_items(&items, name)?;
+    Ok((found, cred))
 }
 
 #[cfg(feature = "alipan-web")]
-async fn download_file<R: Runtime>(
+async fn ensure_child_folder<R: Runtime>(
+    cloud: &Cloud<R>,
+    cred: WebCredential,
+    parent_id: &str,
+    name: &str,
+) -> Result<(String, WebCredential), String> {
+    let (found, mut cred) = find_child_folder(cloud, cred, parent_id, name).await?;
+    if let Some(id) = found {
+        return Ok((id, cred));
+    }
+    let body = json!({
+        "drive_id": cred.drive_id,
+        "parent_file_id": parent_id,
+        "name": name,
+        "type": "folder",
+        "check_name_mode": "refuse",
+    });
+    match api::call(cloud, cred.clone(), protocol::CREATE_URL, body).await {
+        Ok((created, updated)) => {
+            cred = updated;
+            Ok((text(&created, "file_id")?.to_owned(), cred))
+        }
+        Err(error) => {
+            let (retry_found, updated) = find_child_folder(cloud, cred, parent_id, name).await?;
+            cred = updated;
+            let id = retry_found.ok_or(error)?;
+            Ok((id, cred))
+        }
+    }
+}
+
+#[cfg(feature = "alipan-web")]
+async fn download_bytes<R: Runtime>(
     cloud: &Cloud<R>,
     cred: WebCredential,
     file: &Value,
-) -> Result<(String, WebCredential), String> {
+    max_bytes: usize,
+) -> Result<(Vec<u8>, WebCredential), String> {
     let body = json!({
         "drive_id": cred.drive_id,
         "file_id": text(file, "file_id")?,
@@ -198,97 +210,46 @@ async fn download_file<R: Runtime>(
     if !response.status().is_success() {
         return Err("Cloud download failed".into());
     }
-    let bytes = bounded(response, MAX_BYTES).await?;
-    let content = verify_snapshot(text(file, "name")?, bytes)?;
-    Ok((content, cred))
+    let bytes = bounded(response, max_bytes).await?;
+    Ok((bytes, cred))
 }
 
 #[cfg(feature = "alipan-web")]
-async fn pull_web<R: Runtime>(cloud: &Cloud<R>, account: &str) -> Result<Value, String> {
-    let cred = cloud.web_credentials(Some(account), None).await?;
-    let (folder_id, cred) = ensure_folder(cloud, cred).await?;
-    let (items, mut cred) = list_files(cloud, cred, &folder_id).await?;
-    let files = pull_candidates(items);
-    let mut snapshots = Vec::new();
-    let mut total = 0usize;
-    for file in files {
-        if snapshots.len() >= 1000 {
-            return Err("Sync history requires maintenance; no data was removed".into());
-        }
-        let (content, updated) = download_file(cloud, cred, &file).await?;
-        cred = updated;
-        total += content.len();
-        if total > 100 * 1024 * 1024 {
-            return Err("Sync history exceeds download limit".into());
-        }
-        snapshots.push(content);
-    }
-    Ok(json!({"account": cred.account, "snapshots": snapshots}))
-}
-
-#[cfg(feature = "alipan-web")]
-async fn push_web<R: Runtime>(
+async fn upload_binary<R: Runtime>(
     cloud: &Cloud<R>,
-    account: &str,
-    hash_name: &str,
-    content: &str,
-) -> Result<Value, String> {
-    let cred = cloud.web_credentials(Some(account), None).await?;
-    let (folder_id, cred) = ensure_folder(cloud, cred).await?;
-    let hash = &hash_name[..64];
-    let (items, mut cred) = list_files(cloud, cred, &folder_id).await?;
-    for file in items {
-        if file["name"]
-            .as_str()
-            .is_some_and(|n| snapshot_name(n) && n.starts_with(hash))
-            && file["status"].as_str().is_none_or(|s| s == "available")
-        {
-            let (existing, updated) = download_file(cloud, cred, &file).await?;
-            cred = updated;
-            if existing == content {
-                return Ok(json!({"name": hash_name}));
-            }
-        }
-    }
-
-    let file_name = format!("{hash}-{}.json", uuid::Uuid::new_v4());
-    let create_pre = json!({
+    cred: WebCredential,
+    parent_id: &str,
+    name: &str,
+    bytes: Vec<u8>,
+    allow_existing: bool,
+) -> Result<WebCredential, String> {
+    let create_body = json!({
         "drive_id": cred.drive_id,
-        "parent_file_id": folder_id,
-        "name": file_name,
+        "parent_file_id": parent_id,
+        "name": name,
         "type": "file",
         "check_name_mode": "refuse",
-        "size": content.len(),
+        "size": bytes.len(),
         "part_info_list": [{"part_number": 1}],
-        "pre_hash": hashing::pre_hash(content.as_bytes()),
     });
-    let (status, body, mut cred) =
-        api::call_raw(cloud, cred, protocol::CREATE_URL, create_pre).await?;
-    let outcome = match classify_create(status, &body)? {
-        CreateOutcome::PreHashMatched => {
-            let create_rapid = json!({
-                "drive_id": cred.drive_id,
-                "parent_file_id": folder_id,
-                "name": file_name,
-                "type": "file",
-                "check_name_mode": "refuse",
-                "size": content.len(),
-                "part_info_list": [{"part_number": 1}],
-                "content_hash": hashing::content_hash(content.as_bytes()),
-                "content_hash_name": "sha1",
-                "proof_code": hashing::proof_code(&cred.access_token, content.as_bytes()),
-                "proof_version": protocol::PROOF_VERSION,
-            });
-            let (status, body, updated) =
-                api::call_raw(cloud, cred, protocol::CREATE_URL, create_rapid).await?;
-            cred = updated;
-            classify_create(status, &body)?
+    let (status, body, cred) =
+        api::call_raw(cloud, cred, protocol::CREATE_URL, create_body).await?;
+    if status == 409 && body["code"].as_str() == Some("AlreadyExist.File") {
+        return if allow_existing {
+            Ok(cred)
+        } else {
+            Err("Cloud file already exists".into())
+        };
+    }
+    match classify_create(status, &body)? {
+        CreateOutcome::Exist => {
+            if allow_existing {
+                Ok(cred)
+            } else {
+                Err("Cloud file already exists".into())
+            }
         }
-        other => other,
-    };
-
-    match outcome {
-        CreateOutcome::Rapid => Ok(json!({"name": hash_name})),
+        CreateOutcome::Rapid => Ok(cred),
         CreateOutcome::PreHashMatched => Err("Unexpected cloud response".into()),
         CreateOutcome::Upload {
             file_id,
@@ -296,7 +257,7 @@ async fn push_web<R: Runtime>(
             url,
         } => {
             let response = oss_put(&cloud.client, &url)?
-                .body(content.to_owned())
+                .body(bytes)
                 .send()
                 .await
                 .map_err(|_| "Cloud upload failed")?;
@@ -308,10 +269,367 @@ async fn push_web<R: Runtime>(
                 "file_id": file_id,
                 "upload_id": upload_id,
             });
-            api::call(cloud, cred, protocol::COMPLETE_URL, complete_body).await?;
-            Ok(json!({"name": hash_name}))
+            let (_done, cred) = api::call(cloud, cred, protocol::COMPLETE_URL, complete_body).await?;
+            Ok(cred)
         }
     }
+}
+
+#[cfg(feature = "alipan-web")]
+async fn find_app_manifest<R: Runtime>(
+    cloud: &Cloud<R>,
+    cred: WebCredential,
+) -> Result<(Option<(String, String, vault::VaultManifest)>, WebCredential), String> {
+    let (root_opt, cred) = find_child_folder(cloud, cred, "root", ROOT_FOLDER).await?;
+    let Some(root_id) = root_opt else {
+        return Ok((None, cred));
+    };
+    let (app_opt, cred) = find_child_folder(cloud, cred, &root_id, APP_FOLDER).await?;
+    let Some(app_id) = app_opt else {
+        return Ok((None, cred));
+    };
+    let (app_items, cred) = list_files(cloud, cred, &app_id).await?;
+    let Some(manifest_file) = find_file_in_items(&app_items, vault::VAULT_MANIFEST_NAME)? else {
+        return Ok((None, cred));
+    };
+    let (bytes, cred) = download_bytes(cloud, cred, &manifest_file, MANIFEST_MAX_BYTES).await?;
+    let manifest = parse_manifest(&bytes)?;
+    Ok((Some((root_id, app_id, manifest)), cred))
+}
+
+#[cfg(feature = "alipan-web")]
+async fn require_unlocked_vault<R: Runtime>(
+    cloud: &Cloud<R>,
+    cred: WebCredential,
+) -> Result<(vault::VaultKey, String, String, WebCredential), String> {
+    let (found, cred) = find_app_manifest(cloud, cred).await?;
+    let Some((root_id, app_id, manifest)) = found else {
+        return Err("Set up sync encryption passphrase before syncing".into());
+    };
+    match cloud.load_vault_key("alipan_web", &cred.account)? {
+        Some(key) if key.key_id_hex() == manifest.key_id => Ok((key, root_id, app_id, cred)),
+        _ => Err("Sync encryption is locked. Enter your passphrase to unlock".into()),
+    }
+}
+
+#[cfg(feature = "alipan-web")]
+async fn vault_status_web<R: Runtime>(cloud: &Cloud<R>) -> Result<Value, String> {
+    let Ok(cred) = cloud.web_credentials(None, None).await else {
+        return Ok(json!({"state": "disconnected"}));
+    };
+    let (found, cred) = find_app_manifest(cloud, cred).await?;
+    let Some((_root_id, _app_id, manifest)) = found else {
+        return Ok(json!({"state": "uninitialized"}));
+    };
+    match cloud.load_vault_key("alipan_web", &cred.account)? {
+        Some(key) if key.key_id_hex() == manifest.key_id => {
+            Ok(json!({"state": "unlocked", "keyId": manifest.key_id}))
+        }
+        _ => Ok(json!({"state": "locked", "keyId": manifest.key_id})),
+    }
+}
+
+#[cfg(feature = "alipan-web")]
+async fn vault_setup_web<R: Runtime>(
+    cloud: &Cloud<R>,
+    passphrase: Option<String>,
+) -> Result<Value, String> {
+    let cred = cloud.web_credentials(None, None).await?;
+    let (root_id, cred) = ensure_child_folder(cloud, cred, "root", ROOT_FOLDER).await?;
+    let (app_id, cred) = ensure_child_folder(cloud, cred, &root_id, APP_FOLDER).await?;
+    let (app_items, cred) = list_files(cloud, cred, &app_id).await?;
+    if find_file_in_items(&app_items, vault::VAULT_MANIFEST_NAME)?.is_some() {
+        return Err("Sync encryption is already set up. Unlock it with your passphrase.".into());
+    }
+    let (pass, generated) = resolve_passphrase(passphrase)?;
+    let (manifest, key) = vault::create_manifest(&pass, &cred.account)?;
+    let bytes = serde_json::to_vec(&manifest).map_err(|_| "Could not encode vault manifest")?;
+    let cred = match upload_binary(cloud, cred, &app_id, vault::VAULT_MANIFEST_NAME, bytes, false).await {
+        Ok(updated) => updated,
+        Err(err) if err == "Cloud file already exists" => {
+            return Err("Sync encryption is already set up. Unlock it with your passphrase.".into());
+        }
+        Err(err) => return Err(err),
+    };
+    cloud.save_vault_key("alipan_web", &cred.account, Some(&key))?;
+    Ok(match generated {
+        Some(code) => json!({"state": "unlocked", "keyId": manifest.key_id, "recoveryCode": code}),
+        None => json!({"state": "unlocked", "keyId": manifest.key_id}),
+    })
+}
+
+#[cfg(feature = "alipan-web")]
+async fn vault_unlock_web<R: Runtime>(
+    cloud: &Cloud<R>,
+    passphrase: String,
+) -> Result<Value, String> {
+    let cred = cloud.web_credentials(None, None).await?;
+    let (found, cred) = find_app_manifest(cloud, cred).await?;
+    let Some((_root_id, _app_id, manifest)) = found else {
+        return Err("Set up sync encryption first".into());
+    };
+    let key = vault::unlock_manifest(&manifest, &passphrase, &cred.account)?;
+    cloud.save_vault_key("alipan_web", &cred.account, Some(&key))?;
+    Ok(json!({"state": "unlocked", "keyId": manifest.key_id}))
+}
+
+#[cfg(feature = "alipan-web")]
+async fn pull_web<R: Runtime>(cloud: &Cloud<R>, account: &str) -> Result<Value, String> {
+    let cred = cloud.web_credentials(Some(account), None).await?;
+    let (key, _root_id, app_id, mut cred) = require_unlocked_vault(cloud, cred).await?;
+
+    let mut checkpoints = Vec::new();
+    let mut metas = Vec::new();
+    let mut ops = Vec::new();
+    let mut total_files = 0usize;
+    let mut total_bytes = 0usize;
+
+    let (sync_opt, updated) = find_child_folder(cloud, cred, &app_id, SYNC_SUBFOLDER).await?;
+    cred = updated;
+    if let Some(sync_id) = sync_opt {
+        for (subfolder, prefix, kind, dest) in [
+            (CHECKPOINTS_SUBFOLDER, "cp", vault::ObjectKind::Checkpoint, &mut checkpoints),
+            (META_SUBFOLDER, "meta", vault::ObjectKind::Meta, &mut metas),
+            (OPS_SUBFOLDER, "op", vault::ObjectKind::Op, &mut ops),
+        ] {
+            let (dir_opt, updated) = find_child_folder(cloud, cred, &sync_id, subfolder).await?;
+            cred = updated;
+            if let Some(dir_id) = dir_opt {
+                let (items, updated) = list_files(cloud, cred, &dir_id).await?;
+                cred = updated;
+                for (name, file) in shard_candidates(items, prefix) {
+                    if total_files >= MAX_PULL_FILES {
+                        return Err("Sync history requires maintenance; no data was removed".into());
+                    }
+                    let (enc, updated) = download_bytes(cloud, cred, &file, MAX_BYTES).await?;
+                    cred = updated;
+                    let plain = vault::open_payload(&key, kind, &cred.account, &name, &enc, MAX_BYTES)?;
+                    total_files += 1;
+                    total_bytes += plain.len();
+                    if total_bytes > MAX_PULL_BYTES {
+                        return Err("Sync history exceeds download limit".into());
+                    }
+                    let parsed: Value = serde_json::from_slice(&plain)
+                        .map_err(|_| "Invalid sync data".to_string())?;
+                    dest.push(parsed);
+                }
+            }
+        }
+    }
+
+    let mut snapshots = Vec::new();
+    if let Some(mut state) = sharding::reassemble_state(&checkpoints, &metas, &ops)? {
+        let blob_refs = sharding::collect_blob_refs(&state);
+        if !blob_refs.is_empty() {
+            let cache = cloud.sync_cache("alipan_web", &cred.account)?;
+            let mut resolver: HashMap<String, Vec<u8>> = HashMap::new();
+            let mut missing: Vec<String> = Vec::new();
+            let mut seen_missing = HashSet::new();
+            for (_ext, blob_id) in &blob_refs {
+                if resolver.contains_key(blob_id) {
+                    continue;
+                }
+                if let Some(raw) = cache.read_blob(&key, blob_id) {
+                    resolver.insert(blob_id.clone(), raw);
+                } else if seen_missing.insert(blob_id.clone()) {
+                    missing.push(blob_id.clone());
+                }
+            }
+            if !missing.is_empty() {
+                let (blobs_opt, updated) =
+                    find_child_folder(cloud, cred, &app_id, BLOBS_SUBFOLDER).await?;
+                cred = updated;
+                let blobs_id = blobs_opt.ok_or_else(|| "Missing cloud photo attachment".to_string())?;
+                let (items, updated) = list_files(cloud, cred, &blobs_id).await?;
+                cred = updated;
+                let blob_items = blob_items_map(items);
+                for blob_id in missing {
+                    let file_name = format!("{blob_id}.ldblob");
+                    let file = blob_items
+                        .get(&file_name)
+                        .ok_or_else(|| "Missing cloud photo attachment".to_string())?;
+                    let (enc, updated) = download_bytes(cloud, cred, file, MAX_BYTES).await?;
+                    cred = updated;
+                    let raw = vault::open_payload(
+                        &key,
+                        vault::ObjectKind::Blob,
+                        &cred.account,
+                        &file_name,
+                        &enc,
+                        sharding::MAX_BLOB_BYTES,
+                    )?;
+                    let digest = Sha256::digest(&raw);
+                    if vault::hmac_object_id(&key, "blob", digest.as_slice()) != blob_id {
+                        return Err("Cloud photo checksum does not match".into());
+                    }
+                    total_bytes += raw.len();
+                    if total_bytes > MAX_PULL_BYTES {
+                        return Err("Sync history exceeds download limit".into());
+                    }
+                    let _ = cache.write_blob(&blob_id, &raw);
+                    resolver.insert(blob_id, raw);
+                }
+            }
+            sharding::hydrate_blobs(&mut state, &resolver)?;
+        }
+        let snapshot = serde_json::to_string(&state).map_err(|_| "Invalid sync data")?;
+        snapshots.push(snapshot);
+    }
+
+    // Legacy migration read: include any v1 snapshots if the legacy folder exists.
+    let (legacy_opt, updated) = find_child_folder(cloud, cred, "root", SYNC_FOLDER).await?;
+    cred = updated;
+    if let Some(legacy_id) = legacy_opt {
+        let (items, updated) = list_files(cloud, cred, &legacy_id).await?;
+        cred = updated;
+        for file in pull_candidates(items) {
+            if total_files >= MAX_PULL_FILES {
+                return Err("Sync history requires maintenance; no data was removed".into());
+            }
+            let (bytes, updated) = download_bytes(cloud, cred, &file, MAX_BYTES).await?;
+            cred = updated;
+            let content = verify_snapshot(text(&file, "name")?, bytes)?;
+            total_files += 1;
+            total_bytes += content.len();
+            if total_bytes > MAX_PULL_BYTES {
+                return Err("Sync history exceeds download limit".into());
+            }
+            snapshots.push(content);
+        }
+    }
+
+    Ok(json!({"account": cred.account, "snapshots": snapshots}))
+}
+
+#[cfg(feature = "alipan-web")]
+async fn push_web<R: Runtime>(
+    cloud: &Cloud<R>,
+    account: &str,
+    hash_name: &str,
+    content: &str,
+) -> Result<Value, String> {
+    let cred = cloud.web_credentials(Some(account), None).await?;
+    let (key, _root_id, app_id, mut cred) = require_unlocked_vault(cloud, cred).await?;
+    let mut state: Value = serde_json::from_str(content).map_err(|_| "Invalid sync data")?;
+    let cache = cloud.sync_cache("alipan_web", &cred.account)?;
+
+    let blobs = sharding::extract_blobs(&mut state, &key)?;
+    if !blobs.is_empty() {
+        let (blobs_id, updated) = ensure_child_folder(cloud, cred, &app_id, BLOBS_SUBFOLDER).await?;
+        cred = updated;
+        let (blob_items, updated) = list_files(cloud, cred, &blobs_id).await?;
+        cred = updated;
+        let mut existing_blobs = available_file_names(&blob_items, is_blob_file);
+        for blob in blobs {
+            let file_name = format!("{}.ldblob", blob.blob_id);
+            if !existing_blobs.contains(&file_name) {
+                let sealed = vault::seal_payload(
+                    &key,
+                    vault::ObjectKind::Blob,
+                    &cred.account,
+                    &file_name,
+                    &blob.raw_bytes,
+                    false,
+                )?;
+                cred = upload_binary(cloud, cred, &blobs_id, &file_name, sealed, true).await?;
+                existing_blobs.insert(file_name);
+            }
+            let _ = cache.write_blob(&blob.blob_id, &blob.raw_bytes);
+        }
+    }
+
+    let (sync_id, cred) = ensure_child_folder(cloud, cred, &app_id, SYNC_SUBFOLDER).await?;
+    let (meta_dir_id, cred) = ensure_child_folder(cloud, cred, &sync_id, META_SUBFOLDER).await?;
+    let (ops_dir_id, cred) = ensure_child_folder(cloud, cred, &sync_id, OPS_SUBFOLDER).await?;
+    let (cp_dir_id, mut cred) =
+        ensure_child_folder(cloud, cred, &sync_id, CHECKPOINTS_SUBFOLDER).await?;
+
+    let meta_shard = sharding::build_meta_shard(&state)?;
+    let meta_canon = sharding::canonical_json(&meta_shard);
+    let meta_id = vault::hmac_object_id(&key, "meta", meta_canon.as_bytes());
+    let meta_name = format!("meta-{meta_id}.ldbin");
+    let (meta_items, updated) = list_files(cloud, cred, &meta_dir_id).await?;
+    cred = updated;
+    let existing_metas = available_file_names(&meta_items, |n| is_shard_file(n, "meta"));
+    if !existing_metas.contains(&meta_name) {
+        let sealed = vault::seal_payload(
+            &key,
+            vault::ObjectKind::Meta,
+            &cred.account,
+            &meta_name,
+            meta_canon.as_bytes(),
+            true,
+        )?;
+        cred = upload_binary(cloud, cred, &meta_dir_id, &meta_name, sealed, true).await?;
+    }
+
+    let prev = cache.read_last_pushed(&key, &cred.account);
+    let (cp_items, updated) = list_files(cloud, cred, &cp_dir_id).await?;
+    cred = updated;
+    let existing_cps = available_file_names(&cp_items, |n| is_shard_file(n, "cp"));
+    let (op_items, updated) = list_files(cloud, cred, &ops_dir_id).await?;
+    cred = updated;
+    let existing_ops = available_file_names(&op_items, |n| is_shard_file(n, "op"));
+
+    if existing_cps.is_empty()
+        || existing_ops.len() >= sharding::CHECKPOINT_OP_THRESHOLD
+        || prev.is_none()
+    {
+        let cp_canon = sharding::canonical_json(&state);
+        let cp_id = vault::hmac_object_id(&key, "cp", cp_canon.as_bytes());
+        let cp_name = format!("cp-{cp_id}.ldbin");
+        if !existing_cps.contains(&cp_name) {
+            let sealed = vault::seal_payload(
+                &key,
+                vault::ObjectKind::Checkpoint,
+                &cred.account,
+                &cp_name,
+                cp_canon.as_bytes(),
+                true,
+            )?;
+            cred = upload_binary(cloud, cred, &cp_dir_id, &cp_name, sealed, true).await?;
+        }
+    } else if let Some(op) = sharding::compute_delta_op(prev.as_ref(), &state)? {
+        let op_canon = sharding::canonical_json(&op);
+        let op_id = vault::hmac_object_id(&key, "op", op_canon.as_bytes());
+        let op_name = format!("op-{op_id}.ldbin");
+        if !existing_ops.contains(&op_name) {
+            let sealed = vault::seal_payload(
+                &key,
+                vault::ObjectKind::Op,
+                &cred.account,
+                &op_name,
+                op_canon.as_bytes(),
+                true,
+            )?;
+            cred = upload_binary(cloud, cred, &ops_dir_id, &op_name, sealed, true).await?;
+        }
+    }
+
+    let _ = cache.write_last_pushed(&key, &cred.account, &state);
+    Ok(json!({"name": hash_name}))
+}
+
+#[cfg(feature = "alipan-web")]
+async fn backup_push_web<R: Runtime>(
+    cloud: &Cloud<R>,
+    account: &str,
+    content: &str,
+) -> Result<Value, String> {
+    let cred = cloud.web_credentials(Some(account), None).await?;
+    let (key, root_id, _app_id, cred) = require_unlocked_vault(cloud, cred).await?;
+    let (backups_id, cred) = ensure_child_folder(cloud, cred, &root_id, BACKUPS_FOLDER).await?;
+    let file_name = backup_file_name(crate::now());
+    let sealed = vault::seal_payload(
+        &key,
+        vault::ObjectKind::Backup,
+        &cred.account,
+        &file_name,
+        content.as_bytes(),
+        true,
+    )?;
+    let _cred = upload_binary(cloud, cred, &backups_id, &file_name, sealed, false).await?;
+    Ok(json!({"name": file_name, "folder": format!("{ROOT_FOLDER}/{BACKUPS_FOLDER}")}))
 }
 
 #[cfg(feature = "alipan-web")]
@@ -357,6 +675,18 @@ impl<R: Runtime> CloudProvider<R> for AlipanWeb {
     fn disconnect<'a>(&self, cloud: &'a Cloud<R>) -> CloudResult<'a, ()> {
         Box::pin(login::disconnect(cloud))
     }
+    fn vault_status<'a>(&self, cloud: &'a Cloud<R>) -> CloudResult<'a, Value> {
+        Box::pin(vault_status_web(cloud))
+    }
+    fn vault_setup<'a>(&self, cloud: &'a Cloud<R>, passphrase: Option<String>) -> CloudResult<'a, Value> {
+        Box::pin(vault_setup_web(cloud, passphrase))
+    }
+    fn vault_unlock<'a>(&self, cloud: &'a Cloud<R>, passphrase: String) -> CloudResult<'a, Value> {
+        Box::pin(vault_unlock_web(cloud, passphrase))
+    }
+    fn backup_push<'a>(&self, cloud: &'a Cloud<R>, account: &'a str, content: &'a str) -> CloudResult<'a, Value> {
+        Box::pin(backup_push_web(cloud, account, content))
+    }
 }
 
 #[cfg(all(test, not(feature = "alipan-web")))]
@@ -400,11 +730,18 @@ mod tests {
             "https://cn-beijing-data.aliyundrive.net/upload?sig=1",
         )
         .unwrap()
+        .body(vec![1u8, 2, 3, 4])
         .build()
         .unwrap();
         assert_eq!(req.method(), reqwest::Method::PUT);
         assert_eq!(req.headers()["referer"], protocol::OSS_REFERER);
-        for h in ["authorization", "cookie", "x-signature", "x-device-id"] {
+        for h in [
+            "authorization",
+            "cookie",
+            "x-signature",
+            "x-device-id",
+            "content-type",
+        ] {
             assert!(!req.headers().contains_key(h), "unexpected header {h}");
         }
         assert!(oss_put(&reqwest::Client::new(), "https://evil.test/x").is_err());
@@ -416,6 +753,10 @@ mod tests {
         assert_eq!(
             classify_create(409, &json!({"code": protocol::PRE_HASH_MATCHED_CODE})).unwrap(),
             CreateOutcome::PreHashMatched
+        );
+        assert_eq!(
+            classify_create(201, &json!({"exist": true, "file_id": "f1"})).unwrap(),
+            CreateOutcome::Exist
         );
         assert_eq!(
             classify_create(201, &json!({"rapid_upload": true, "file_id": "f1"})).unwrap(),

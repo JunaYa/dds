@@ -14,6 +14,17 @@ fn main() {
     });
     config::validate_client_id(&client_id).expect("Check LITTLE_DAYS_ALIPAN_CLIENT_ID");
     println!("cargo:rustc-env=LITTLE_DAYS_ALIPAN_CLIENT_ID={client_id}");
-    tauri_plugin::Builder::new(&["status", "begin_auth", "poll_auth", "disconnect", "pull", "push"])
+    tauri_plugin::Builder::new(&[
+        "status",
+        "begin_auth",
+        "poll_auth",
+        "disconnect",
+        "pull",
+        "push",
+        "vault_status",
+        "vault_setup",
+        "vault_unlock",
+        "backup_push",
+    ])
         .ios_path("ios").android_path("android").build();
 }

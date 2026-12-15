@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub(crate) mod api;
+#[allow(dead_code)]
 pub(crate) mod hashing;
 pub(crate) mod login;
 pub(crate) mod protocol;

@@ -94,6 +94,7 @@ pub(crate) const REFRESH_REVOKED_CODES: &[&str] = &[
 
 pub(crate) const PRE_HASH_MATCHED_CODE: &str = "PreHashMatched";
 
+#[allow(dead_code)]
 pub(crate) const PROOF_VERSION: &str = "v1";
 
 pub(crate) fn api_url(value: &str) -> Result<reqwest::Url, String> {

@@ -247,8 +247,171 @@
 .profile-link:focus-visible:where(html:not([data-input-modality="pointer"]) *) { outline: 2px solid var(--primary); outline-offset: -3px; }
 @media (hover: hover) { .profile-link:hover { background: var(--care-soft); } }
 
-.cloud-settings p { margin: 12px 0; line-height: 1.6; color: var(--muted-foreground); }
-.cloud-authorization { display: grid; justify-items: start; gap: 12px; padding: 16px 0; }
-.sync-conflict { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 16px 0; min-width: 0; }
-.sync-conflict label { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
-.sync-conflict pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; max-height: 220px; overflow: auto; }
+.cloud-settings {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.cloud-settings .settings-section {
+  display: grid;
+  gap: 14px;
+  padding: 24px 0;
+}
+.cloud-settings .settings-section:first-child {
+  padding-top: 8px;
+}
+.cloud-settings .settings-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 8px;
+}
+.cloud-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cloud-settings h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.35;
+  text-wrap: balance;
+  color: var(--foreground);
+}
+.cloud-settings h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  line-height: 1.35;
+  text-wrap: balance;
+  color: var(--foreground);
+}
+.cloud-state {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cloud-state[data-tone="ok"] {
+  color: var(--foreground);
+}
+.cloud-settings p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.cloud-settings .cloud-status-text {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.cloud-settings .cloud-meta {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.cloud-settings .form-field {
+  margin-top: 4px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.cloud-settings .form-field input,
+.cloud-settings .form-field select {
+  font-size: 16px;
+  min-height: 44px;
+}
+.cloud-form {
+  display: grid;
+  gap: 14px;
+}
+.cloud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding-top: 2px;
+}
+.cloud-actions > button {
+  min-height: 44px;
+}
+.cloud-divider {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  padding-top: 6px;
+}
+.cloud-authorization {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+.cloud-authorization img {
+  border-radius: var(--radius-md);
+  background: var(--light);
+  padding: 8px;
+  outline: 1px solid var(--border);
+}
+.cloud-recovery-box {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+.cloud-recovery-code {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  color: var(--foreground);
+  word-break: break-all;
+  user-select: all;
+}
+.cloud-settings .backup-confirm {
+  padding: 6px 0;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--foreground);
+}
+.cloud-settings .backup-confirm input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.cloud-settings .cloud-alert {
+  padding-top: 12px;
+  color: var(--destructive);
+}
+.sync-conflict {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin: 0;
+  min-width: 0;
+}
+.sync-conflict label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.sync-conflict pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 13px;
+  max-height: 220px;
+  overflow: auto;
+}

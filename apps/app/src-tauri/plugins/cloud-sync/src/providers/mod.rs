@@ -17,6 +17,18 @@ pub(super) trait CloudProvider<R: Runtime>: Send + Sync {
     fn disconnect<'a>(&self, _cloud: &'a Cloud<R>) -> CloudResult<'a, ()> {
         Box::pin(async { Err("Manage this account in system settings".into()) })
     }
+    fn vault_status<'a>(&self, _cloud: &'a Cloud<R>) -> CloudResult<'a, Value> {
+        Box::pin(async { Ok(json!({"state": "unsupported"})) })
+    }
+    fn vault_setup<'a>(&self, _cloud: &'a Cloud<R>, _passphrase: Option<String>) -> CloudResult<'a, Value> {
+        Box::pin(async { Err("Vault encryption is not supported for this provider".into()) })
+    }
+    fn vault_unlock<'a>(&self, _cloud: &'a Cloud<R>, _passphrase: String) -> CloudResult<'a, Value> {
+        Box::pin(async { Err("Vault encryption is not supported for this provider".into()) })
+    }
+    fn backup_push<'a>(&self, _cloud: &'a Cloud<R>, _account: &'a str, _content: &'a str) -> CloudResult<'a, Value> {
+        Box::pin(async { Err("Cloud backups are not supported for this provider".into()) })
+    }
 }
 
 mod alipan;

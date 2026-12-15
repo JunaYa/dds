@@ -243,7 +243,7 @@ class CloudSyncPlugin: Plugin {
     private var pendingDismissalCompletions: [() -> Void] = []
     private func key(_ slot: String?) throws -> [String: Any] {
         let resolved = slot ?? "alipan"
-        guard resolved == "alipan" || resolved == "alipan_web" else { throw CloudFailure(message: "Invalid secret slot") }
+        guard resolved == "alipan" || resolved == "alipan_web" || resolved == "vault_key" else { throw CloudFailure(message: "Invalid secret slot") }
         return [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Little days cloud sync", kSecAttrAccount as String: resolved]
     }
     private func parseSecretArgs(_ invoke: Invoke) throws -> SecretArgs {

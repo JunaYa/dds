@@ -176,7 +176,7 @@ class CloudSyncPlugin(private val activity: Activity): Plugin(activity) {
     }
     private fun file(slot: String?): File {
         val resolved = slot ?: "alipan"
-        if (resolved !in setOf("alipan", "alipan_web")) {
+        if (resolved !in setOf("alipan", "alipan_web", "vault_key")) {
             throw IllegalArgumentException("Invalid secret slot")
         }
         return File(activity.noBackupFilesDir, "$resolved-credential")

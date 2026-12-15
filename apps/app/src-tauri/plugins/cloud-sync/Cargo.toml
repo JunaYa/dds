@@ -21,6 +21,8 @@ tokio = { version = "1", features = ["sync"] }
 uuid = { version = "1.29.3", features = ["v4"] }
 sha2 = "0.10"
 base64 = "0.22"
+ring = "0.17"
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 sha1 = { version = "0.10", optional = true }
 md-5 = { version = "0.10", optional = true }
 k256 = { version = "0.13", features = ["ecdsa"], optional = true }
