@@ -1,4 +1,4 @@
-import { openListening, openPlayer } from "./listening-events";
+import { openListening, openPlayer, publishMiniPlayer } from "./listening-events";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { loadAudioCatalog, type AudioResource } from "~/audio/catalog";
 import { playTrack } from "~/audio/play-track";
@@ -66,6 +66,17 @@ export function ListeningHub() {
   const playing = selected && state.playing;
   const duration = (selected ? state.duration : 0) || includedTracks.find(item => item.id === track?.id)?.durationSeconds || 0;
   const artwork = track?.artwork ?? includedTracks.find(item => item.id === track?.id)?.artwork;
+  const loaded = state.tracks.find(item => item.id === state.trackId);
+  const loadedTitle = loaded?.title ?? null;
+  const toggle = useRef(() => {});
+  toggle.current = () => {
+    if (!track) return;
+    if (playing) void send({ op: "pause" });
+    else void playTrack(track, send).catch(() => setLocalError(tr("Could not prepare this audio. Try again.")));
+  };
+  useEffect(() => {
+    publishMiniPlayer({ title: loadedTitle, playing, canPlay: !!track, toggle: () => toggle.current() });
+  }, [loadedTitle, playing, track]);
   const cues = useMemo(() => parseLyrics(track?.lyrics ?? ""), [track?.lyrics]);
   useEffect(() => {
     const show = (event: Event) => {

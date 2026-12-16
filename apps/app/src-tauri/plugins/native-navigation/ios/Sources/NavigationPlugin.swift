@@ -428,8 +428,10 @@ class NavigationPlugin: Plugin {
             let tabs = SystemTabs(webview: webview, options: args)
             tabs.onSelect = { page in args.onSelect.send(["page": page] as JsonObject) }
             tabs.onAdd = { args.onSelect.send(["action": "add-record"] as JsonObject) }
+            tabs.onPlayer = { action in args.onSelect.send(["action": action] as JsonObject) }
             tabs.install(in: parent, host: self.webview?.superview ?? host)
-            tabs.update(page: args.page, titles: args.titles, visible: args.visible, theme: args.theme, addTitle: args.addTitle)
+            tabs.update(page: args.page, titles: args.titles, visible: args.visible, theme: args.theme,
+                        addTitle: args.addTitle, player: args.player)
             self.systemTabs = tabs
             self.session = args.session
             invoke.resolve(["supported": true])
@@ -441,7 +443,8 @@ class NavigationPlugin: Plugin {
         DispatchQueue.main.async {
             if #available(iOS 26.0, *), self.session == args.session,
                args.titles.count == SystemTabs.pages.count, let tabs = self.systemTabs as? SystemTabs {
-                tabs.update(page: args.page, titles: args.titles, visible: args.visible, theme: args.theme, addTitle: args.addTitle)
+                tabs.update(page: args.page, titles: args.titles, visible: args.visible, theme: args.theme,
+                            addTitle: args.addTitle, player: args.player)
             }
             invoke.resolve()
         }

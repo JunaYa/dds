@@ -3,7 +3,7 @@ final class TabChecks: XCTestCase {
     func testBackupExport() {
         let app = XCUIApplication(bundleIdentifier: "com.dds.app")
         app.launch()
-        let profile = app.buttons["little-days.tab.My"]
+        let profile = app.webViews.buttons.matching(NSPredicate(format: "label IN %@", ["Profile", "我的"])).firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 20))
         profile.tap()
         let export = app.webViews.buttons.matching(NSPredicate(format: "label IN %@", ["Export backup", "导出备份"])).firstMatch
@@ -24,10 +24,14 @@ final class TabChecks: XCTestCase {
         app.launch()
         let add = app.buttons["little-days.add-record"]
         XCTAssertTrue(add.waitForExistence(timeout: 20))
-        let mine = app.buttons["little-days.tab.My"]
+        let mine = app.buttons["little-days.tab.Analysis"]
         mine.tap()
         XCTAssertEqual(add.frame.midY, mine.frame.midY, accuracy: 8)
         XCTAssertGreaterThan(add.frame.minX, mine.frame.maxX)
+        XCTAssertFalse(app.buttons["little-days.tab.My"].exists)
+        let player = app.buttons["little-days.mini-player"]
+        XCTAssertTrue(player.exists)
+        XCTAssertLessThan(player.frame.maxY, mine.frame.minY)
         let bar = XCTAttachment(screenshot: app.screenshot())
         bar.name = "Trailing add action"
         bar.lifetime = .keepAlways
@@ -65,32 +69,40 @@ final class TabChecks: XCTestCase {
         let analysis = app.buttons["little-days.tab.Analysis"]
         analysis.tap()
         XCTAssertTrue(analysis.isSelected)
-        let mine = app.buttons["little-days.tab.My"]
-        mine.tap()
-        XCTAssertTrue(mine.isSelected)
-        let addChild = app.webViews.buttons.matching(
-            NSPredicate(format: "label IN %@", ["Add child", "添加宝宝"])
-        ).firstMatch
-        XCTAssertTrue(addChild.exists)
-        let profileY = addChild.frame.minY
+        let profile = app.webViews.buttons.matching(NSPredicate(format: "label IN %@", ["Profile", "我的"])).firstMatch
+        profile.tap()
+        XCTAssertFalse(analysis.isHittable)
+        let back = app.webViews.buttons.matching(NSPredicate(format: "label IN %@", ["Back", "返回"])).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        let profilePage = XCTAttachment(screenshot: app.screenshot())
+        profilePage.name = "Profile page"
+        profilePage.lifetime = .keepAlways
+        add(profilePage)
+        back.tap()
+        XCTAssertTrue(analysis.waitForExistence(timeout: 5))
+        XCTAssertTrue(analysis.isSelected)
+        home.tap()
+        XCTAssertTrue(home.isSelected)
+        let player = app.buttons["little-days.mini-player"]
+        XCTAssertTrue(player.exists)
         let before = XCTAttachment(screenshot: app.screenshot())
         before.name = "Expanded"
         before.lifetime = .keepAlways
         add(before)
-        let scroll = app.webViews.firstMatch
-        scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-            .press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 1)
+        app.webViews.firstMatch.swipeUp()
         sleep(2)
-        XCTAssertTrue(addChild.isHittable)
-        XCTAssertEqual(addChild.frame.minY, profileY, accuracy: 1)
         let after = XCTAttachment(screenshot: app.screenshot())
         after.name = "After scrolling down"
         after.lifetime = .keepAlways
         add(after)
         XCTAssertTrue(app.tabBars.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch.exists, app.debugDescription)
+        // Inline with the collapsed bar, which hides the add action's identifier.
+        XCTAssertTrue(player.isHittable)
         app.webViews.firstMatch.swipeDown()
         sleep(2)
-        home.tap()
+        // A swipe may not reach the top on taller screens; tapping the collapsed tab expands it.
+        if !home.exists { app.tabBars.buttons.firstMatch.tap() }
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
         XCTAssertTrue(home.isSelected)
     }
 }

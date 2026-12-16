@@ -22,6 +22,8 @@ export const traditionalMessages: Record<keyof typeof messages, string> = {
   "Next track": "下一首",
   "Player": "播放器",
   "Open player": "開啟播放器",
+  "Not playing": "未在播放",
+  "Back": "返回",
   "Listening": "聽一聽",
   "Sleep sounds": "哄睡",
   "Nursery rhymes": "兒歌",

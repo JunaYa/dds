@@ -14,7 +14,7 @@ import { ChildPicker } from "../children/ChildPicker";
 import { SaveError } from "../common/SaveError";
 import { SessionBanner } from "../timers/SessionBanner";
 import { ProfileDetailModal } from "../dialogs/ProfileDetailModal";
-import { IosNavigation } from "./IosNavigation";
+import { IosNavigation, IosProfileBar } from "./IosNavigation";
 import { isIosApp } from "./ios-platform";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -46,11 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span>{tr("Stored on this device")}</span>
           </div>
         </aside>}
-        {ios && (
-          <div className="ios-profile">
-            <div className="ios-profile-content"><ChildPicker /></div>
-          </div>
-        )}
+        {ios && <IosProfileBar />}
         <main>
           {!ios && <MobileNavigation />}
           {(a.page === "Settings") && (

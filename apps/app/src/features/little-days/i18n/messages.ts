@@ -20,6 +20,8 @@ export const messages: Record<string, string> = {
   "Next track": "下一首",
   "Player": "播放器",
   "Open player": "打开播放器",
+  "Not playing": "未在播放",
+  "Back": "返回",
   "Listening": "听一听",
   "Sleep sounds": "哄睡",
   "Nursery rhymes": "儿歌",

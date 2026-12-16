@@ -84,3 +84,39 @@ it("routes the native add action without switching tabs and ignores it while blo
   act(() => native.channel!.onmessage({ action: "add-record" }));
   expect(add).toHaveBeenCalledTimes(1);
 });
+
+it("sends the mini player to the native accessory and routes its actions", async () => {
+  const onOpen = vi.fn();
+  const onToggle = vi.fn();
+  const player = (playing: boolean, canPlay = true) => ({ title: "Lullaby", playing, canPlay,
+    openLabel: "Open player", playLabel: "Play", pauseLabel: "Pause", onOpen, onToggle });
+  const { result, rerender } = renderHook(({ playing, canPlay, blocked, covered = false }) =>
+    useSystemTabs("Records", ["Records", "Analysis"], blocked, vi.fn(), "light", undefined,
+      covered ? undefined : player(playing, canPlay)), {
+    initialProps: { playing: false, canPlay: true, blocked: false } as
+      { playing: boolean; canPlay: boolean; blocked: boolean; covered?: boolean },
+  });
+  await waitFor(() => expect(result.current).toBe(true));
+  expect(native.invoke).toHaveBeenCalledWith("plugin:native-navigation|attachTabs", expect.objectContaining({
+    player: { title: "Lullaby", playing: false, canPlay: true, openLabel: "Open player", playLabel: "Play", pauseLabel: "Pause" },
+  }));
+  rerender({ playing: true, canPlay: true, blocked: false });
+  await waitFor(() => expect(native.invoke).toHaveBeenCalledWith("plugin:native-navigation|updateTabs",
+    expect.objectContaining({ player: expect.objectContaining({ playing: true }) })));
+  act(() => native.channel!.onmessage({ action: "open-player" }));
+  act(() => native.channel!.onmessage({ action: "toggle-player" }));
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(onToggle).toHaveBeenCalledTimes(1);
+  rerender({ playing: false, canPlay: false, blocked: false });
+  act(() => native.channel!.onmessage({ action: "toggle-player" }));
+  // Secondary pages hide the tabs but keep the player usable.
+  rerender({ playing: false, canPlay: true, blocked: true });
+  act(() => native.channel!.onmessage({ action: "open-player" }));
+  expect(onOpen).toHaveBeenCalledTimes(2);
+  rerender({ playing: false, canPlay: true, blocked: true, covered: true });
+  await waitFor(() => expect(native.invoke).toHaveBeenLastCalledWith("plugin:native-navigation|updateTabs",
+    expect.objectContaining({ player: undefined })));
+  act(() => native.channel!.onmessage({ action: "open-player" }));
+  expect(onToggle).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenCalledTimes(2);
+});

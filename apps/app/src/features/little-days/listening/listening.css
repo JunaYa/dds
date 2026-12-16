@@ -22,6 +22,8 @@
 }
 .audio-floating-entry[data-slot="button"] { position: absolute; right: 0; bottom: 0; pointer-events: auto; }
 body:has(.ios-workspace) .audio-floating-area { --audio-navigation-offset: 64px; }
+/* The native tab bar carries the player as its bottom accessory. */
+body:has(.ios-bottom-navigation[data-native]) .audio-floating-area { display: none; }
 body:has(.nursing-minibar:not([data-expanded])) .audio-floating-area { --audio-timer-offset: 84px; }
 body:has(.audio-floating-entry) .app-frame > main::after,
 body:has(.audio-floating-entry) main.onboarding::after { content: ""; display: block; height: 72px; flex-shrink: 0; }

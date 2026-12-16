@@ -43,23 +43,27 @@ beforeEach(() => {
   saveWorkspace(data, null);
 });
 
-it("provides three iOS destinations and opens management in a modal", async () => {
+it("provides two iOS tabs, a profile page from the header, and opens management in a modal", async () => {
   localStorage.setItem(LOCALE_KEY, "zh-CN");
   render(<App />);
   const nav = within(screen.getByRole("navigation", { name: "主导航" }));
-  expect(nav.getAllByRole("button").map(button => button.textContent)).toEqual(["记录", "分析", "我的"]);
+  expect(nav.getAllByRole("button").map(button => button.textContent)).toEqual(["记录", "分析"]);
   expect(screen.queryByRole("button", { name: "打开导航" })).not.toBeInTheDocument();
   fireEvent.click(nav.getByRole("button", { name: "分析", exact: true }));
   expect(screen.getByText("回顾宝宝最近的日常记录。")).toBeInTheDocument();
   expect(nav.getByRole("button", { name: "分析", exact: true })).toHaveAttribute("aria-current", "page");
-  fireEvent.click(nav.getByRole("button", { name: "我的", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "我的", exact: true }));
+  expect(screen.queryByRole("navigation", { name: "主导航" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "用品", exact: true }));
   expect(screen.getByRole("dialog", { name: "用品" })).toBeInTheDocument();
-  expect(screen.queryByRole("navigation", { name: "主导航" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "关闭弹框" }));
-  await screen.findByRole("navigation", { name: "主导航" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "用品" })).not.toBeInTheDocument());
   expect(screen.getByRole("heading", { name: "记录管理" })).toBeInTheDocument();
-  fireEvent.click(nav.getByRole("button", { name: "记录" }));
+  expect(screen.queryByRole("navigation", { name: "主导航" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "返回" }));
+  const restored = within(await screen.findByRole("navigation", { name: "主导航" }));
+  expect(restored.getByRole("button", { name: "分析", exact: true })).toHaveAttribute("aria-current", "page");
+  fireEvent.click(restored.getByRole("button", { name: "记录" }));
   expect(screen.getByText("120 mL")).toBeInTheDocument();
 });
 
@@ -98,17 +102,26 @@ it("preserves the shared profile and scrolls after the destination has rendered"
   const { container } = render(<App />);
   const profile = container.querySelector(".ios-profile");
   const picker = screen.getByLabelText("Child", { exact: true });
-  const titlesAtScroll: string[] = [];
+  const pagesAtScroll: string[] = [];
   vi.mocked(window.scrollTo).mockImplementation(() => {
-    titlesAtScroll.push(screen.getByRole("navigation", { name: "Main navigation" }).querySelector('[aria-current="page"]')?.textContent ?? "");
+    pagesAtScroll.push(container.querySelector(".page-heading p")?.textContent ?? "");
   });
   const nav = within(screen.getByRole("navigation", { name: "Main navigation" }));
-  for (const destination of ["Analysis", "Profile", "Records"]) {
-    fireEvent.click(nav.getByRole("button", { name: destination, exact: true }));
+  const steps = [
+    () => fireEvent.click(nav.getByRole("button", { name: "Analysis", exact: true })),
+    () => fireEvent.click(screen.getByRole("button", { name: "Profile", exact: true })),
+    () => fireEvent.click(screen.getByRole("button", { name: "Back", exact: true })),
+  ];
+  for (const step of steps) {
+    step();
     expect(container.querySelector(".ios-profile")).toBe(profile);
     expect(screen.getByLabelText("Child", { exact: true })).toBe(picker);
   }
-  expect(titlesAtScroll).toEqual(["Analysis", "Profile", "Records"]);
+  expect(pagesAtScroll).toEqual([
+    "A look at your baby's recent days.",
+    "Your family, records, and preferences.",
+    "A look at your baby's recent days.",
+  ]);
 });
 
 

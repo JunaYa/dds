@@ -9,7 +9,17 @@ struct SystemTabsOptions: Decodable {
     let visible: Bool
     let theme: String
     let addTitle: String?
+    let player: MiniPlayerOptions?
     let onSelect: Channel
+}
+
+struct MiniPlayerOptions: Decodable, Equatable {
+    let title: String
+    let playing: Bool
+    let canPlay: Bool
+    let openLabel: String
+    let playLabel: String
+    let pauseLabel: String
 }
 
 struct SystemTabsUpdate: Decodable {
@@ -19,6 +29,7 @@ struct SystemTabsUpdate: Decodable {
     let visible: Bool
     let theme: String
     let addTitle: String?
+    let player: MiniPlayerOptions?
 }
 
 // All tabs share one WebView. UIKit's default crossfade would fade out that same
@@ -68,9 +79,90 @@ private final class WebTabPage: UIViewController {
     }
 }
 
+/// Content of the tab bar's bottom accessory: a compact now-playing bar that UIKit
+/// shows above the expanded tab bar and inline between the collapsed tab and the
+/// add action, as in Music.
+@available(iOS 26.0, *)
+private final class MiniPlayerView: UIView {
+    private let artwork = UIImageView(image: UIImage(systemName: "music.note"))
+    private let artworkBackground = UIView()
+    private let title = UILabel()
+    private let toggle = UIButton(type: .system)
+    private let open = UIControl()
+    var onOpen: (() -> Void)?
+    var onToggle: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = false
+        artworkBackground.backgroundColor = .tertiarySystemFill
+        artworkBackground.layer.cornerRadius = 8
+        artworkBackground.layer.cornerCurve = .continuous
+        artwork.tintColor = .secondaryLabel
+        artwork.contentMode = .scaleAspectFit
+        artwork.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+        title.font = .preferredFont(forTextStyle: .subheadline)
+        title.adjustsFontForContentSizeCategory = true
+        title.textColor = .label
+        title.lineBreakMode = .byTruncatingTail
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        toggle.tintColor = .label
+        toggle.accessibilityIdentifier = "little-days.mini-player.toggle"
+        toggle.addAction(UIAction { [weak self] _ in self?.onToggle?() }, for: .primaryActionTriggered)
+
+        open.isAccessibilityElement = true
+        open.accessibilityTraits = .button
+        open.accessibilityIdentifier = "little-days.mini-player"
+        open.addAction(UIAction { [weak self] _ in self?.onOpen?() }, for: .primaryActionTriggered)
+
+        for view in [open, artworkBackground, artwork, title, toggle] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+        artworkBackground.isUserInteractionEnabled = false
+        artwork.isUserInteractionEnabled = false
+        title.isUserInteractionEnabled = false
+        addSubview(open)
+        addSubview(artworkBackground)
+        addSubview(artwork)
+        addSubview(title)
+        addSubview(toggle)
+        NSLayoutConstraint.activate([
+            open.leadingAnchor.constraint(equalTo: leadingAnchor),
+            open.topAnchor.constraint(equalTo: topAnchor),
+            open.bottomAnchor.constraint(equalTo: bottomAnchor),
+            open.trailingAnchor.constraint(equalTo: toggle.leadingAnchor),
+            artworkBackground.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            artworkBackground.centerYAnchor.constraint(equalTo: centerYAnchor),
+            artworkBackground.widthAnchor.constraint(equalToConstant: 32),
+            artworkBackground.heightAnchor.constraint(equalToConstant: 32),
+            artwork.centerXAnchor.constraint(equalTo: artworkBackground.centerXAnchor),
+            artwork.centerYAnchor.constraint(equalTo: artworkBackground.centerYAnchor),
+            title.leadingAnchor.constraint(equalTo: artworkBackground.trailingAnchor, constant: 10),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: toggle.leadingAnchor, constant: -4),
+            toggle.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            toggle.centerYAnchor.constraint(equalTo: centerYAnchor),
+            toggle.widthAnchor.constraint(equalToConstant: 44),
+            toggle.heightAnchor.constraint(equalToConstant: 44),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("Use init(frame:)") }
+
+    func apply(_ options: MiniPlayerOptions) {
+        title.text = options.title
+        let accessory = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        toggle.setImage(UIImage(systemName: options.playing ? "pause.fill" : "play.fill",
+                                withConfiguration: accessory), for: .normal)
+        toggle.accessibilityLabel = options.playing ? options.pauseLabel : options.playLabel
+        toggle.isEnabled = options.canPlay
+        open.accessibilityLabel = "\(options.openLabel), \(options.title)"
+    }
+}
+
 @available(iOS 26.0, *)
 final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
-    static let pages = ["Records", "Analysis", "My"]
+    static let pages = ["Records", "Analysis"]
     private weak var webview: WKWebView?
     private weak var originalHost: UIView?
     private var originalFrame: CGRect = .zero
@@ -89,7 +181,10 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
     private var pageTabs: [UITab] = []
     private var addTab: UISearchTab!
     private var initialPage = 0
+    private let miniPlayer = MiniPlayerView()
+    private var playerOptions: MiniPlayerOptions?
     var onAdd: (() -> Void)?
+    var onPlayer: ((String) -> Void)?
     var onSelect: ((String) -> Void)?
 
     init(webview: WKWebView, options: SystemTabsOptions) {
@@ -98,7 +193,7 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         delegate = self
         mode = .tabBar
         tabBarMinimizeBehavior = .onScrollDown
-        let symbols = ["list.bullet", "chart.bar", "person.crop.circle"]
+        let symbols = ["list.bullet", "chart.bar"]
         pageTabs = Self.pages.enumerated().map { index, page in
             let controller = WebTabPage()
             controller.webview = webview
@@ -115,6 +210,8 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         addTab.title = options.addTitle ?? ""
         addTab.accessibilityIdentifier = "little-days.add-record"
         initialPage = Self.pages.firstIndex(of: options.page) ?? 0
+        miniPlayer.onOpen = { [weak self] in self?.onPlayer?("open-player") }
+        miniPlayer.onToggle = { [weak self] in self?.onPlayer?("toggle-player") }
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)),
             name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden),
@@ -219,7 +316,8 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         removeFromParent()
     }
 
-    func update(page: String, titles: [String], visible: Bool, theme: String, addTitle: String?) {
+    func update(page: String, titles: [String], visible: Bool, theme: String, addTitle: String?,
+                player: MiniPlayerOptions?) {
         if let index = Self.pages.firstIndex(of: page), selectedTab !== pageTabs[index] {
             selectedTab = pageTabs[index]
             (selectedViewController as? WebTabPage)?.installWebView()
@@ -233,6 +331,15 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         }
         addTab.title = addTitle ?? ""
         addTab.isEnabled = addTitle != nil
+        if player != playerOptions {
+            let attaching = (player == nil) != (playerOptions == nil)
+            playerOptions = player
+            if let player { miniPlayer.apply(player) }
+            if attaching {
+                setBottomAccessory(player == nil ? nil : UITabAccessory(contentView: miniPlayer),
+                                   animated: view.window != nil)
+            }
+        }
         requestedVisible = visible
         updateVisibility()
     }

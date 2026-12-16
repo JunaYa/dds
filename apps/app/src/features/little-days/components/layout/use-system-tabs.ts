@@ -2,16 +2,23 @@ import { feedback } from "../../haptics/feedback";
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type SystemTab = "Records" | "Analysis" | "My";
-const systemTabs: readonly string[] = ["Records", "Analysis", "My"];
+export type SystemTab = "Records" | "Analysis";
+const systemTabs: readonly string[] = ["Records", "Analysis"];
 const command = "plugin:native-navigation|";
 type RecordAction = { title: string; onAdd: () => void };
+/** Native now-playing accessory; labels are localized by the caller. */
+export type SystemPlayer = {
+  title: string; playing: boolean; canPlay: boolean;
+  openLabel: string; playLabel: string; pauseLabel: string;
+  onOpen: () => void; onToggle: () => void;
+};
 
 export function useSystemTabs(page: SystemTab, titles: string[], blocked: boolean,
-  onNavigate: (page: SystemTab) => void, theme: "light" | "dark" = "light", recordAction?: RecordAction) {
+  onNavigate: (page: SystemTab) => void, theme: "light" | "dark" = "light", recordAction?: RecordAction,
+  player?: SystemPlayer) {
   const [active, setActive] = useState(false);
-  const latest = useRef({ page, titles, blocked, onNavigate, theme, recordAction });
-  latest.current = { page, titles, blocked, onNavigate, theme, recordAction };
+  const latest = useRef({ page, titles, blocked, onNavigate, theme, recordAction, player });
+  latest.current = { page, titles, blocked, onNavigate, theme, recordAction, player };
   const sync = useRef<(() => void) | null>(null);
   const titleKey = JSON.stringify(titles);
 
@@ -26,7 +33,7 @@ export function useSystemTabs(page: SystemTab, titles: string[], blocked: boolea
     });
     const options = () => ({ session, page: latest.current.page,
       titles: latest.current.titles, theme: latest.current.theme, visible: !latest.current.blocked,
-      addTitle: latest.current.recordAction?.title });
+      addTitle: latest.current.recordAction?.title, player: nativePlayer(latest.current.player) });
     const update = () => {
       if (!attached || disposed) return;
       queue = queue.then(async () => {
@@ -44,6 +51,17 @@ export function useSystemTabs(page: SystemTab, titles: string[], blocked: boolea
       if (!disposed && !latest.current.blocked && action === "add-record") {
         if (latest.current.recordAction) feedback();
         latest.current.recordAction?.onAdd();
+        return;
+      }
+      const player = latest.current.player;
+      // The player stays on secondary pages; callers omit it while a dialog covers the page.
+      if (!disposed && player && action === "open-player") {
+        player.onOpen();
+        return;
+      }
+      if (!disposed && player?.canPlay && action === "toggle-player") {
+        feedback();
+        player.onToggle();
         return;
       }
       if (!disposed && !latest.current.blocked &&
@@ -71,6 +89,13 @@ export function useSystemTabs(page: SystemTab, titles: string[], blocked: boolea
       });
     };
   }, []);
-  useEffect(() => { sync.current?.(); }, [page, blocked, titleKey, theme, recordAction?.title]);
+  const playerKey = JSON.stringify(nativePlayer(player));
+  useEffect(() => { sync.current?.(); }, [page, blocked, titleKey, theme, recordAction?.title, playerKey]);
   return active;
+}
+
+function nativePlayer(player?: SystemPlayer) {
+  if (!player) return undefined;
+  const { title, playing, canPlay, openLabel, playLabel, pauseLabel } = player;
+  return { title, playing, canPlay, openLabel, playLabel, pauseLabel };
 }

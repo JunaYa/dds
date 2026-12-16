@@ -12,7 +12,7 @@ xcodebuild test -project "$tab_checks_dir/TabChecks.xcodeproj" \
   -scheme TabChecks -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-The test checks all three native selections, scroll minimization and expansion, and captures expanded/collapsed screenshots in the Xcode result bundle. `DDS_UI_TEST_LONG_PAGE=1` adds temporary document height in DEBUG builds so UIKit's content-length heuristic does not prevent minimization on a nearly empty profile. It does not change saved data and is absent from release builds. Launch the app normally after the test to restore its normal document height.
+The test checks both native tabs, the header Profile entry and its back button, the now-playing accessory (above the expanded bar and inline with the collapsed bar), scroll minimization and expansion, and captures profile and expanded/collapsed screenshots in the Xcode result bundle. `DDS_UI_TEST_LONG_PAGE=1` adds temporary document height in DEBUG builds so UIKit's content-length heuristic does not prevent minimization on a nearly empty profile. It does not change saved data and is absent from release builds. Launch the app normally after the test to restore its normal document height.
 
 If changing this standalone test runner repeatedly, uninstall only `com.dds.checks.TabChecks.xctrunner` before the next run to avoid reusing a stale test runner. Do not uninstall the Little days app, which contains user data.
 
