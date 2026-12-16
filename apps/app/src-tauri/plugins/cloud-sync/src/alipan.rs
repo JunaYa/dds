@@ -658,7 +658,7 @@ impl<R: Runtime> Cloud<R> {
 pub(crate) fn snapshot_name(name: &str) -> bool {
     name.len() == 106 && name.as_bytes()[..64].iter().all(u8::is_ascii_hexdigit) && name.as_bytes()[64] == b'-' && name.ends_with(".json") && uuid::Uuid::parse_str(&name[65..101]).is_ok()
 }
-pub(crate) const ALIPAN_OSS_SUFFIXES: &[&str] = &[".aliyuncs.com", ".alipan.com", ".aliyundrive.com"];
+pub(crate) const ALIPAN_OSS_SUFFIXES: &[&str] = &[".aliyuncs.com", ".alicloudccp.com", ".alipan.com", ".aliyundrive.com"];
 
 pub(crate) fn signed_url(value: &str, suffixes: &[&str]) -> Result<reqwest::Url, String> {
     let url = reqwest::Url::parse(value).map_err(|_| "Invalid cloud URL")?;

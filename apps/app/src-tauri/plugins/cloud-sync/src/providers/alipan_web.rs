@@ -49,7 +49,7 @@ impl<R: Runtime> CloudProvider<R> for AlipanWeb {
 #[cfg(feature = "alipan-web")]
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "alipan-web")]
-use reqwest::header::REFERER;
+use reqwest::header::{LOCATION, REFERER, USER_AGENT};
 #[cfg(feature = "alipan-web")]
 use crate::alipan::{
     available_file_names, backup_file_name, blob_items_map, find_file_in_items,
@@ -61,17 +61,61 @@ use crate::alipan::{
 #[cfg(feature = "alipan-web")]
 use crate::alipan_web::{api, login, protocol, WebCredential};
 
-#[cfg(feature = "alipan-web")]
+#[cfg(all(feature = "alipan-web", test))]
 pub(crate) fn oss_get(
     client: &reqwest::Client,
     url: &str,
 ) -> Result<reqwest::RequestBuilder, String> {
+    oss_get_with_options(client, url, Some(protocol::OSS_REFERER), true)
+}
+
+#[cfg(feature = "alipan-web")]
+fn oss_get_with_options(
+    client: &reqwest::Client,
+    url: &str,
+    referer: Option<&str>,
+    with_range: bool,
+) -> Result<reqwest::RequestBuilder, String> {
     let address = signed_url(url, protocol::WEB_OSS_SUFFIXES)?;
     // Never forward session credentials to a signed object-storage URL.
-    Ok(client
+    let mut req = client
         .get(address)
-        .header(REFERER, protocol::OSS_REFERER)
-        .header("Range", format!("bytes=0-{MAX_BYTES}")))
+        .header(USER_AGENT, protocol::OSS_USER_AGENT);
+    if let Some(ref_val) = referer {
+        req = req.header(REFERER, ref_val);
+    }
+    if with_range {
+        req = req.header("Range", format!("bytes=0-{MAX_BYTES}"));
+    }
+    Ok(req)
+}
+
+#[cfg(feature = "alipan-web")]
+pub(crate) fn extract_oss_error_code(bytes: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let start = text.find("<Code>")? + 6;
+    let end = text[start..].find("</Code>")? + start;
+    let code = text[start..end].trim();
+    if code.is_empty()
+        || code.len() > 48
+        || !code
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+    {
+        return None;
+    }
+    Some(code.to_owned())
+}
+
+#[cfg(feature = "alipan-web")]
+pub(crate) fn resolve_oss_redirect(
+    base_url: &str,
+    location: &str,
+) -> Result<String, String> {
+    let base = signed_url(base_url, protocol::WEB_OSS_SUFFIXES)?;
+    let joined = base.join(location).map_err(|_| "Invalid cloud URL")?;
+    let validated = signed_url(joined.as_str(), protocol::WEB_OSS_SUFFIXES)?;
+    Ok(validated.into())
 }
 
 #[cfg(feature = "alipan-web")]
@@ -192,6 +236,108 @@ async fn ensure_child_folder<R: Runtime>(
 }
 
 #[cfg(feature = "alipan-web")]
+async fn fetch_oss_once(
+    client: &reqwest::Client,
+    initial_url: &str,
+    referer: Option<&str>,
+    initial_range: bool,
+    max_bytes: usize,
+) -> Result<Vec<u8>, (Option<u16>, String, bool)> {
+    let mut with_range = initial_range;
+    let mut current_url = initial_url.to_string();
+    let mut hops = 0usize;
+    loop {
+        let req = match oss_get_with_options(client, &current_url, referer, with_range) {
+            Ok(r) => r,
+            Err(e) => return Err((None, e, false)),
+        };
+        let response = match req.send().await {
+            Ok(resp) => resp,
+            Err(_) => return Err((None, "Cloud download failed (network)".into(), true)),
+        };
+        let status = response.status();
+        if status.is_redirection() {
+            if hops >= 3 {
+                return Err((Some(status.as_u16()), "Cloud download failed (redirect)".into(), false));
+            }
+            let Some(location) = response
+                .headers()
+                .get(LOCATION)
+                .and_then(|v| v.to_str().ok())
+            else {
+                return Err((
+                    Some(status.as_u16()),
+                    format!("Cloud download failed (HTTP {})", status.as_u16()),
+                    false,
+                ));
+            };
+            match resolve_oss_redirect(&current_url, location) {
+                Ok(next) => {
+                    current_url = next;
+                    hops += 1;
+                    continue;
+                }
+                Err(e) => return Err((Some(status.as_u16()), e, false)),
+            }
+        }
+        if with_range
+            && (status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE
+                || status == reqwest::StatusCode::FORBIDDEN)
+        {
+            with_range = false;
+            continue;
+        }
+        if !status.is_success() {
+            let code_num = status.as_u16();
+            let retryable = status.is_server_error() || status == reqwest::StatusCode::TOO_MANY_REQUESTS;
+            let err_body = bounded(response, 8 * 1024).await.unwrap_or_default();
+            let msg = match extract_oss_error_code(&err_body) {
+                Some(oss_code) => format!("Cloud download failed (HTTP {code_num} {oss_code})"),
+                None => format!("Cloud download failed (HTTP {code_num})"),
+            };
+            return Err((Some(code_num), msg, retryable));
+        }
+        return match bounded(response, max_bytes).await {
+            Ok(bytes) => Ok(bytes),
+            Err(e) if e == "Cloud file is too large" => Err((None, e, false)),
+            Err(_) => Err((None, "Cloud download failed (stream)".into(), true)),
+        };
+    }
+}
+
+#[cfg(feature = "alipan-web")]
+async fn fetch_oss_bytes(
+    client: &reqwest::Client,
+    initial_url: &str,
+    max_bytes: usize,
+) -> Result<Vec<u8>, String> {
+    let referers = [
+        Some(protocol::OSS_REFERER),
+        Some(protocol::OSS_LEGACY_REFERER),
+        None,
+    ];
+    let mut last_err = "Cloud download failed".to_string();
+    for (idx, &referer) in referers.iter().enumerate() {
+        for attempt in 0..2 {
+            match fetch_oss_once(client, initial_url, referer, idx == 0 && attempt == 0, max_bytes).await {
+                Ok(bytes) => return Ok(bytes),
+                Err((Some(403), err, _)) => {
+                    last_err = err;
+                    break; // Try next Referer candidate.
+                }
+                Err((_, err, retryable)) => {
+                    last_err = err;
+                    if !retryable || attempt == 1 {
+                        return Err(last_err);
+                    }
+                }
+            }
+        }
+    }
+    Err(last_err)
+}
+
+#[cfg(feature = "alipan-web")]
 async fn download_bytes<R: Runtime>(
     cloud: &Cloud<R>,
     cred: WebCredential,
@@ -203,14 +349,7 @@ async fn download_bytes<R: Runtime>(
         "file_id": text(file, "file_id")?,
     });
     let (info, cred) = api::call(cloud, cred, protocol::DOWNLOAD_URL, body).await?;
-    let response = oss_get(&cloud.client, text(&info, "url")?)?
-        .send()
-        .await
-        .map_err(|_| "Cloud download failed")?;
-    if !response.status().is_success() {
-        return Err("Cloud download failed".into());
-    }
-    let bytes = bounded(response, max_bytes).await?;
+    let bytes = fetch_oss_bytes(&cloud.client, text(&info, "url")?, max_bytes).await?;
     Ok((bytes, cred))
 }
 
@@ -721,6 +860,52 @@ mod tests {
         }
         assert!(oss_get(&reqwest::Client::new(), "https://evil.test/x").is_err());
         assert!(oss_get(&reqwest::Client::new(), "https://127.0.0.1/x").is_err());
+        assert!(oss_get(
+            &reqwest::Client::new(),
+            "https://bj29.cn-beijing.data.alicloudccp.com/x?sig=1"
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn oss_redirects_stay_within_allowlisted_hosts() {
+        assert_eq!(
+            resolve_oss_redirect(
+                "https://cn-beijing-data.aliyundrive.net/a?sig=1",
+                "https://bj29.cn-beijing.data.alicloudccp.com/b?sig=2"
+            )
+            .unwrap(),
+            "https://bj29.cn-beijing.data.alicloudccp.com/b?sig=2"
+        );
+        assert_eq!(
+            resolve_oss_redirect(
+                "https://cn-beijing-data.aliyundrive.net/dir/a?sig=1",
+                "/other/b?sig=2"
+            )
+            .unwrap(),
+            "https://cn-beijing-data.aliyundrive.net/other/b?sig=2"
+        );
+        assert!(resolve_oss_redirect(
+            "https://cn-beijing-data.aliyundrive.net/a?sig=1",
+            "https://evil.test/steal"
+        )
+        .is_err());
+        assert!(resolve_oss_redirect(
+            "https://cn-beijing-data.aliyundrive.net/a?sig=1",
+            "http://bj29.cn-beijing.data.alicloudccp.com/b"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn extracts_safe_oss_error_code_only() {
+        let xml = b"<?xml version=\"1.0\"?><Error><Code>SignatureDoesNotMatch</Code><Message>secret</Message></Error>";
+        assert_eq!(
+            extract_oss_error_code(xml).as_deref(),
+            Some("SignatureDoesNotMatch")
+        );
+        let bad = b"<Error><Code>has spaces or https://leak</Code></Error>";
+        assert_eq!(extract_oss_error_code(bad), None);
     }
 
     #[test]

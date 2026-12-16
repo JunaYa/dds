@@ -7,6 +7,7 @@
 pub(crate) const WEB_OSS_SUFFIXES: &[&str] = &[
     ".aliyuncs.com",
     ".aliyundrive.net",
+    ".alicloudccp.com",
     ".alipan.com",
     ".aliyundrive.com",
 ];
@@ -42,6 +43,10 @@ pub(crate) const MAIN_SITE_HOSTS: &[&str] = &[
 pub(crate) const CALLBACK_HOST: &str = "alipan-web-callback.invalid";
 
 pub(crate) const OSS_REFERER: &str = "https://www.alipan.com/";
+
+pub(crate) const OSS_LEGACY_REFERER: &str = "https://www.aliyundrive.com/";
+
+pub(crate) const OSS_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 #[allow(dead_code)]
 pub(crate) const TOKEN_STORAGE_KEY: &str = "token";

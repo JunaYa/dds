@@ -183,7 +183,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             #[cfg(target_os = "android")]
             let native = _api.register_android_plugin("com.dds.cloudsync", "CloudSyncPlugin")?;
             app.manage(Cloud::<R> {
-                client: reqwest::Client::builder().timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none()).build()?,
+                client: reqwest::Client::builder()
+                    .timeout(Duration::from_secs(30))
+                    .pool_idle_timeout(Duration::from_secs(15))
+                    .redirect(reqwest::redirect::Policy::none())
+                    .build()?,
                 pending: Mutex::new(None),
                 operations: Mutex::new(()),
                 app: app.clone(),

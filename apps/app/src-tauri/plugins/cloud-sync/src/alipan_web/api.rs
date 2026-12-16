@@ -1,5 +1,5 @@
 use k256::ecdsa::SigningKey;
-use reqwest::header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE, COOKIE};
+use reqwest::header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE, COOKIE, ORIGIN, REFERER};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tauri::Runtime;
@@ -144,6 +144,8 @@ pub(crate) fn authed(
         .header(AUTHORIZATION, auth)
         .header("x-device-id", device_id)
         .header("x-signature", sig_header)
+        .header(REFERER, HeaderValue::from_static(protocol::OSS_REFERER))
+        .header(ORIGIN, HeaderValue::from_static("https://www.alipan.com"))
         .header(CONTENT_TYPE, HeaderValue::from_static("application/json"));
 
     if let Some(cookie) = cookie_header(c) {
@@ -285,28 +287,49 @@ pub(crate) async fn call_raw<R: Runtime>(
     url: &str,
     body: Value,
 ) -> Result<(u16, Value, WebCredential), String> {
-    let mut active_cred = c;
-    let mut response = authed(&cloud.client, &active_cred, url, &body)?
-        .send()
-        .await
-        .map_err(|_| "Cloud network request failed".to_string())?;
+    let can_retry_eof = matches!(url, protocol::LIST_URL | protocol::DOWNLOAD_URL);
+    let (status, bytes, active_cred) = {
+        let mut active_cred = c;
+        let mut attempt = 0u8;
+        loop {
+            let send_res = authed(&cloud.client, &active_cred, url, &body)?
+                .send()
+                .await;
+            let mut response = match send_res {
+                Ok(resp) => resp,
+                Err(_) if can_retry_eof && attempt == 0 => {
+                    attempt += 1;
+                    continue;
+                }
+                Err(_) => return Err("Cloud network request failed".to_string()),
+            };
 
-    if response.status().as_u16() == 401 {
-        let rotated = cloud
-            .web_credentials(Some(&active_cred.account), Some(&active_cred.access_token))
-            .await?;
-        response = authed(&cloud.client, &rotated, url, &body)?
-            .send()
-            .await
-            .map_err(|_| "Cloud network request failed".to_string())?;
-        active_cred = rotated;
-        if response.status().as_u16() == 401 {
-            return Err(SESSION_EXPIRED.into());
+            if response.status().as_u16() == 401 {
+                let rotated = cloud
+                    .web_credentials(Some(&active_cred.account), Some(&active_cred.access_token))
+                    .await?;
+                response = authed(&cloud.client, &rotated, url, &body)?
+                    .send()
+                    .await
+                    .map_err(|_| "Cloud network request failed".to_string())?;
+                active_cred = rotated;
+                if response.status().as_u16() == 401 {
+                    return Err(SESSION_EXPIRED.into());
+                }
+            }
+
+            let status = response.status().as_u16();
+            match crate::bounded(response, MAX_CONTROL_BYTES).await {
+                Ok(bytes) => break (status, bytes, active_cred),
+                Err(err) if err == "Cloud file is too large" => return Err(err),
+                Err(_) if can_retry_eof && attempt == 0 => {
+                    attempt += 1;
+                    continue;
+                }
+                Err(_) => return Err("Cloud network request failed".to_string()),
+            }
         }
-    }
-
-    let status = response.status().as_u16();
-    let bytes = crate::bounded(response, MAX_CONTROL_BYTES).await?;
+    };
     let value = if (200..300).contains(&status) {
         if bytes.is_empty() {
             json!({})

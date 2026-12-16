@@ -3,6 +3,7 @@ import type { Collection, Version } from "./schema";
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@vita/ui/button";
+import { Icons } from "@vita/ui/icons";
 import { Input, NativeInput } from "@vita/ui/input";
 import { NativeSelect } from "@vita/ui/select";
 import { useApp } from "../hooks/useApp";
@@ -174,7 +175,10 @@ function InstalledCloudSettings() {
     <section className="settings-section">
       <div className="cloud-section-head">
         <h2>{tr("Automatic sync")}</h2>
-        <span role="status" className="cloud-state" data-tone="ok">{tr(sync.busy ? "Syncing…" : "Automatic sync enabled")}</span>
+        <span role="status" className="cloud-state" data-tone={sync.busy ? "busy" : "ok"}>
+          {sync.busy ? <Icons.refreshCw aria-hidden="true" /> : <Icons.checkCircle aria-hidden="true" />}
+          {tr(sync.busy ? "Syncing…" : "Enabled")}
+        </span>
       </div>
       {sync.lastSync && <p className="cloud-meta">{tr("Last sync")}: {new Date(sync.lastSync).toLocaleString()}</p>}
       {session && <p>{tr("Finish the current timer before syncing.")}</p>}
@@ -188,7 +192,13 @@ function InstalledCloudSettings() {
 
   const enableSyncSection = !sync.binding ? (
     <section className="settings-section">
-      <h2>{tr("Automatic sync")}</h2>
+      <div className="cloud-section-head">
+        <h2>{tr("Automatic sync")}</h2>
+        <span className="cloud-state" data-tone="muted">
+          <Icons.minus aria-hidden="true" />
+          {tr("Not enabled")}
+        </span>
+      </div>
       {enableHint && <p>{enableHint}</p>}
       {session && <p>{tr("Finish the current timer before syncing.")}</p>}
       <label className="backup-confirm">
@@ -204,6 +214,9 @@ function InstalledCloudSettings() {
     </section>
   ) : null;
 
+  const accountConnecting = !ready && (authorizing || !!authorization);
+  const accountTone = ready ? "ok" : accountConnecting ? "busy" : "muted";
+  const accountStateLabel = ready ? "Connected" : accountConnecting ? "Connecting…" : "Not connected";
   const vaultStateLabel = vault === "unlocked" ? "Unlocked" : vault === "locked" ? "Locked" : "Setup required";
 
   return <div className="settings-page cloud-settings">
@@ -212,7 +225,12 @@ function InstalledCloudSettings() {
     <section className="settings-section">
       <div className="cloud-section-head">
         <h2>{tr("Cloud sync")}</h2>
-        <span className="cloud-state" data-tone={ready ? "ok" : "muted"}>{tr(ready ? "Connected" : "Not connected")}</span>
+        <span className="cloud-state" data-tone={accountTone}>
+          {ready ? <Icons.checkCircle aria-hidden="true" />
+            : accountConnecting ? <Icons.refreshCw aria-hidden="true" />
+            : <Icons.unlink aria-hidden="true" />}
+          {tr(accountStateLabel)}
+        </span>
       </div>
       {!sync.binding && <p>{tr("Sync child profiles, records, photos, record types and supplies. Timers and device preferences stay on this device.")}</p>}
       <label className="form-field">
@@ -278,7 +296,12 @@ function InstalledCloudSettings() {
       <section className="settings-section">
         <div className="cloud-section-head">
           <h2>{tr("End-to-end encryption")}</h2>
-          {vault !== "unlocked" && <span className="cloud-state" data-tone="muted">{tr(vaultStateLabel)}</span>}
+          {vault !== "unlocked" && (
+            <span className="cloud-state" data-tone="warn">
+              {vault === "locked" ? <Icons.lock aria-hidden="true" /> : <Icons.keyRound aria-hidden="true" />}
+              {tr(vaultStateLabel)}
+            </span>
+          )}
         </div>
         {vault === "uninitialized" && <>
           <p>{tr("End-to-end encryption protects your cloud data in Little-days/App so other apps cannot read it. Set a sync passphrase or generate a recovery code.")}</p>
@@ -309,7 +332,10 @@ function InstalledCloudSettings() {
           </form>
         </>}
         {vault === "unlocked" && <>
-          <p role="status" className="cloud-status-text">{tr("End-to-end sync encryption unlocked")}</p>
+          <p role="status" className="cloud-status-text">
+            <Icons.shield aria-hidden="true" />
+            {tr("End-to-end sync encryption unlocked")}
+          </p>
           {recoveryCode && (
             <div className="cloud-recovery-box" role="status">
               <p>{tr("Save this recovery code; you will need it on other devices")}</p>
