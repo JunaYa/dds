@@ -86,6 +86,9 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
     #endif
     private let contentTransition = SharedWebViewTransition()
     private let addController = UIViewController()
+    private var pageTabs: [UITab] = []
+    private var addTab: UISearchTab!
+    private var initialPage = 0
     var onAdd: (() -> Void)?
     var onSelect: ((String) -> Void)?
 
@@ -96,24 +99,22 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         mode = .tabBar
         tabBarMinimizeBehavior = .onScrollDown
         let symbols = ["list.bullet", "chart.bar", "person.crop.circle"]
-        viewControllers = Self.pages.enumerated().map { index, page in
+        pageTabs = Self.pages.enumerated().map { index, page in
             let controller = WebTabPage()
             controller.webview = webview
-            controller.tabBarItem = UITabBarItem(title: options.titles[index],
-                image: UIImage(systemName: symbols[index]), tag: index)
-            controller.tabBarItem.accessibilityIdentifier = "little-days.tab.\(page)"
-            return controller
+            let tab = UITab(title: options.titles[index], image: UIImage(systemName: symbols[index]),
+                            identifier: page) { _ in controller }
+            tab.accessibilityIdentifier = "little-days.tab.\(page)"
+            return tab
         }
-        // The system search item supplies the separate trailing glass slot.
-        // Intercept selection so this slot performs an action without changing pages.
-        let addItem = UITabBarItem(tabBarSystemItem: .search, tag: Self.pages.count)
-        addItem.image = UIImage(systemName: "plus")
-        addItem.selectedImage = UIImage(systemName: "plus")
-        addItem.title = options.addTitle
-        addItem.accessibilityIdentifier = "little-days.add-record"
-        addController.tabBarItem = addItem
-        viewControllers?.append(addController)
-        selectedIndex = Self.pages.firstIndex(of: options.page) ?? 0
+        // UISearchTab is the only tab role iOS 26 lifts out of the bar into its own
+        // trailing glass circle (as in Apple Music). Selection is intercepted in
+        // shouldSelectTab so this slot runs an action without changing pages.
+        addTab = UISearchTab { [addController] _ in addController }
+        addTab.image = UIImage(systemName: "plus")
+        addTab.title = options.addTitle ?? ""
+        addTab.accessibilityIdentifier = "little-days.add-record"
+        initialPage = Self.pages.firstIndex(of: options.page) ?? 0
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)),
             name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden),
@@ -140,6 +141,10 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
             ($0.firstItem as? UIView) === webview || ($0.secondItem as? UIView) === webview
         }
         NSLayoutConstraint.deactivate(originalConstraints)
+        // Assigning tabs loads the selected page, which moves the shared WebView.
+        // Do it only after the original host and layout have been recorded.
+        tabs = pageTabs + [addTab]
+        selectedTab = pageTabs[initialPage]
         parent.addChild(self)
         view.frame = host.bounds
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -215,27 +220,28 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
     }
 
     func update(page: String, titles: [String], visible: Bool, theme: String, addTitle: String?) {
-        if let index = Self.pages.firstIndex(of: page), selectedIndex != index {
-            selectedIndex = index
+        if let index = Self.pages.firstIndex(of: page), selectedTab !== pageTabs[index] {
+            selectedTab = pageTabs[index]
             (selectedViewController as? WebTabPage)?.installWebView()
         }
-        for (index, controller) in (viewControllers ?? []).prefix(Self.pages.count).enumerated() {
-            controller.tabBarItem.title = titles[index]
+        for (index, tab) in pageTabs.enumerated() {
+            tab.title = titles[index]
         }
         overrideUserInterfaceStyle = theme == "dark" ? .dark : .light
         if let webview {
             WebViewBackground.syncContainers(for: webview)
         }
-        addController.tabBarItem.title = addTitle
-        addController.tabBarItem.accessibilityLabel = addTitle
-        addController.tabBarItem.isEnabled = addTitle != nil
+        addTab.title = addTitle ?? ""
+        addTab.isEnabled = addTitle != nil
         requestedVisible = visible
         updateVisibility()
     }
 
-    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
-        (viewController as? WebTabPage)?.installWebView()
-        onSelect?(Self.pages[selectedIndex])
+    func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
+        (selectedTab.viewController as? WebTabPage)?.installWebView()
+        if let index = pageTabs.firstIndex(where: { $0 === selectedTab }) {
+            onSelect?(Self.pages[index])
+        }
     }
 
     func tabBarController(_ tabBarController: UITabBarController,
@@ -244,9 +250,9 @@ final class SystemTabs: UITabBarController, UITabBarControllerDelegate {
         contentTransition
     }
 
-    func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
-        guard viewController === addController else { return true }
-        if requestedVisible && !keyboardVisible && addController.tabBarItem.isEnabled {
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+        guard tab === addTab else { return true }
+        if requestedVisible && !keyboardVisible && addTab.isEnabled {
             onAdd?()
         }
         return false
