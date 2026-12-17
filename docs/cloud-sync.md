@@ -2,7 +2,17 @@
 
 The iOS App Store build uses local storage and manual backups. The iOS cloud connection steps below apply to development builds.
 
-Profile → Data and privacy → Cloud sync enables multi-device synchronization. Before creating a child, Settings also exposes Cloud sync. The user explicitly opts in before local records are uploaded. iOS defaults to iCloud; Alipan is available on native platforms. Accounts on different providers are separate stores, not a cross-cloud bridge. Using Alipan on both platforms allows cross-platform synchronization.
+Profile → Data and privacy → Cloud sync enables multi-device synchronization. Before creating a child, the first-launch screen offers **Sync from cloud** (when cloud sync is available) and **Restore from a backup file**. The user explicitly opts in before local records are uploaded.
+
+### First-time join
+
+Enabling sync is a two-step flow (`SyncProvider.preview` → `SyncProvider.join`, planned by `sync/join.ts`). Preview only pulls; nothing is pushed and no binding is stored until the user confirms.
+
+- This device has no data and the cloud has children: the cloud data is adopted directly.
+- The cloud is empty: this device's data is uploaded (with the existing upload consent when it has children).
+- Both sides have children: the user either maps each local child to a cloud child or keeps it as a new child (**merge**), or replaces this device's data with the cloud (**replace**). Replace first saves the current workspace as the recovery backup shown in Backup and restore.
+
+Merged local child IDs never enter sync state, so they create no tombstones; their records are reassigned to the cloud child, whose profile wins. Unmodified built-in record types defer to the cloud copy so a customized cloud type is not reported as a conflict. iOS defaults to iCloud; Alipan is available on native platforms. Accounts on different providers are separate stores, not a cross-cloud bridge. Using Alipan on both platforms allows cross-platform synchronization.
 
 ## Architecture and adding a provider
 
