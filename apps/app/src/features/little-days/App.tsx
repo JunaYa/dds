@@ -7,6 +7,7 @@ import { OverlayProvider } from "@vita/ui/overlay";
 import { isIosApp } from "./components/layout/ios-platform";
 import { SyncProvider } from "./sync/SyncProvider";
 import { CloudSettings } from "./sync/CloudSettings";
+import { cloudSyncAvailable } from "./sync/providers";
 import { HapticFeedback } from "./haptics/HapticFeedback";
 import { SharedBackupReceiver } from "./backup/SharedBackupReceiver";
 import { Button } from "@vita/ui/button";
@@ -37,7 +38,7 @@ function Workspace() {
           {tr("← Back")}
         </Button>
         <h1>{tr(page === "Cloud" ? "Cloud sync" : "Settings")}</h1>
-        {page === "Cloud" ? <CloudSettings /> : <Settings section={page === "Settings" ? undefined : page as "Appearance" | "Interaction" | "Backup" | "Storage"} />}
+        {page === "Cloud" ? <CloudSettings onJoined={() => setPage("Records")} /> : <Settings section={page === "Settings" ? undefined : page as "Appearance" | "Interaction" | "Backup" | "Storage"} />}
       </main>
     );
   if (!data)
@@ -70,6 +71,19 @@ function Workspace() {
         </p>
         <SaveError />
         <ChildForm />
+        <section className="onboarding-restore" aria-labelledby="onboarding-restore-title">
+          <h2 id="onboarding-restore-title">{tr("Already have data?")}</h2>
+          <div className="onboarding-restore-actions">
+            {cloudSyncAvailable() && (
+              <Button variant="outline" onClick={() => setPage("Cloud")}>
+                {tr("Sync from cloud")}
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setPage("Backup")}>
+              {tr("Restore from a backup file")}
+            </Button>
+          </div>
+        </section>
         <ListeningLauncher />
         <p className="privacy-note">
           {tr("Saved only on this device. No account needed.")}

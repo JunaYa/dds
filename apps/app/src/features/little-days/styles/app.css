@@ -846,6 +846,25 @@ main {
 .privacy-note {
   font-size: 12px;
 }
+.onboarding-restore {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.onboarding-restore h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.onboarding-restore-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.onboarding-restore-actions > button {
+  width: 100%;
+  min-height: 44px;
+}
 .onboarding .form-actions button {
   width: 100%;
 }
