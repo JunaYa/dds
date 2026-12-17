@@ -27,7 +27,7 @@ struct FeedingEntry: TimelineEntry {
 @available(iOS 17.0, *)
 struct FeedingProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> FeedingEntry {
-        FeedingEntry(baby: .init(id: "", name: "宝宝"), display: FeedingDisplay(snapshot: .init(children: [:], session: nil), pending: []))
+        FeedingEntry(baby: .init(id: "", name: "宝宝"), display: FeedingDisplay(snapshot: .init(children: [:], session: nil, otherTimer: nil), pending: []))
     }
     func snapshot(for configuration: BabyRecordIntent, in context: Context) async -> FeedingEntry {
         guard let data = try? RecentRecordSnapshot.read() else { return FeedingEntry() }
@@ -145,6 +145,11 @@ struct FeedingWidgetView: View {
                 Spacer(minLength: 0)
                 Button(intent: FinishNursingIntent()) { ControlLabel(title: text(entry.locale, "结束", "Finish"), systemImage: "stop.fill") }
                     .buttonStyle(.plain)
+            } else if display.otherTimer {
+                last(latest?.nursing, detail: nil)
+                Spacer(minLength: 0)
+                Text(text(entry.locale, "请先在应用中结束当前计时", "Finish the current timer in the app first"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             } else {
                 last(latest?.nursing, detail: latest?.nursing.flatMap { nursing in
                     guard let left = nursing.left, let right = nursing.right else { return nil }

@@ -26,6 +26,8 @@ struct FeedingSnapshot: Codable, Equatable {
     }
     var children: [String: Child]
     var session: Session?
+    /// A non-nursing timer is running in the app, so nursing cannot start from a widget.
+    var otherTimer: Bool?
 }
 
 /// An action queued by a widget or Live Activity button (mirrors `feedingActionSchema`).
@@ -91,15 +93,17 @@ struct FeedingAction: Codable, Equatable {
 struct FeedingDisplay: Equatable {
     var children: [String: FeedingSnapshot.Child]
     var session: FeedingSnapshot.Session?
+    var otherTimer: Bool
 
     static func current() -> FeedingDisplay? {
         guard let snapshot = try? RecentRecordSnapshot.read() else { return nil }
-        return FeedingDisplay(snapshot: snapshot.feeding ?? .init(children: [:], session: nil), pending: FeedingAction.pending())
+        return FeedingDisplay(snapshot: snapshot.feeding ?? .init(children: [:], session: nil, otherTimer: nil), pending: FeedingAction.pending())
     }
 
     init(snapshot: FeedingSnapshot, pending: [FeedingAction]) {
         children = snapshot.children
         session = snapshot.session
+        otherTimer = snapshot.otherTimer ?? false
         for action in pending { apply(action) }
     }
 
@@ -107,7 +111,7 @@ struct FeedingDisplay: Equatable {
     mutating func apply(_ action: FeedingAction) {
         switch action.kind {
         case .startNursing:
-            guard session == nil, let child = action.child else { return }
+            guard session == nil, !otherTimer, let child = action.child else { return }
             session = .init(child: child, side: action.side == "right" ? "right" : "left", left: 0, right: 0, started: action.at)
         case .switchSide:
             guard var s = session, let side = action.side, s.side != side else { return }
@@ -182,7 +186,7 @@ struct FeedingActivityAttributes: ActivityAttributes {
 enum FeedingLiveActivity {
     static func sync() {
         guard let snapshot = try? RecentRecordSnapshot.read() else { return }
-        let display = FeedingDisplay(snapshot: snapshot.feeding ?? .init(children: [:], session: nil), pending: FeedingAction.pending())
+        let display = FeedingDisplay(snapshot: snapshot.feeding ?? .init(children: [:], session: nil, otherTimer: nil), pending: FeedingAction.pending())
         sync(display.session, snapshot: snapshot)
     }
 

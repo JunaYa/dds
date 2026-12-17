@@ -104,3 +104,11 @@ it("summarizes the latest feeding state and the running nursing timer", () => {
   expect(snapshot.children.kid.bottle).toEqual({ time: Date.parse(ws.records[0].time) / 1000, amount: 100 });
   expect(snapshot.session).toEqual({ child: "kid", side: "right", left: 300, right: 0, started: t0 + 35 * min });
 });
+
+it("tells widgets when a non-nursing timer blocks starting to nurse", () => {
+  const ws = base();
+  ws.session = { type: "sleep", child: "kid", started: t0, elapsed: 0, time: "2026-12-17T08:00" };
+  expect(feedingSnapshot(ws)).toMatchObject({ session: null, otherTimer: true });
+  expect(applyFeedingAction(ws, act({ kind: "startNursing", child: "kid", at: t0 }))).toEqual(ws);
+  expect(feedingSnapshot(base()).otherTimer).toBe(false);
+});

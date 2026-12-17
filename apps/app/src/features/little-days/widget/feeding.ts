@@ -86,6 +86,8 @@ type Latest = { time: number; amount?: number };
 export type FeedingSnapshot = {
   children: Record<string, { nursing?: Latest & { left?: number; right?: number }; bottle?: Latest; pump?: Latest }>;
   session: { child: string; side: "left" | "right"; left: number; right: number; started: number | null } | null;
+  /** A non-nursing timer is running, so nursing cannot start until it finishes. */
+  otherTimer: boolean;
 };
 const seconds = (record: CareRecord) => Date.parse(record.time) / 1000;
 const summary = (record: CareRecord | undefined): Latest | undefined => record && { time: seconds(record), ...(numeric(record) !== undefined && { amount: numeric(record) }) };
@@ -103,5 +105,9 @@ export function feedingSnapshot(ws: Workspace): FeedingSnapshot {
     };
   }
   const s = ws.session;
-  return { children, session: s?.nursing ? { child: s.child, side: s.nursing.side, left: s.nursing.left, right: s.nursing.right, started: s.started } : null };
+  return {
+    children,
+    session: s?.nursing ? { child: s.child, side: s.nursing.side, left: s.nursing.left, right: s.nursing.right, started: s.started } : null,
+    otherTimer: !!s && !s.nursing,
+  };
 }
