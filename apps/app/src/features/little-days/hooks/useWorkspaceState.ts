@@ -3,9 +3,9 @@ import { planImport, type ImportOptions } from "../backup/backup";
 import { useI18n } from "../i18n/useI18n";
 import { isBuiltinField, typeName } from "../i18n/record-labels";
 import type { Modal } from "../state/workspace-types";
+import { applyFeedingAction, type FeedingAction } from "../widget/feeding";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  elapsedSeconds,
   localDateTime,
   today,
   type CareRecord,
@@ -16,7 +16,7 @@ import {
 } from "../domain/model";
 import { loadWorkspace, saveWorkspace, saveImportWorkspace, loadRecovery, saveSyncedWorkspace, STORAGE_KEY } from "../storage/workspace";
 import {
-  nursingSeconds,
+  finishedSessionRecord,
   pauseOrResumeSession,
   switchNursingSide,
   type NursingSide,
@@ -287,45 +287,16 @@ export function useWorkspaceState() {
   function finishSession() {
     const saved = commit((s) => {
       if (!s.session) return s;
-      const timer = s.types
-        .find((t) => t.id === s.session?.type)
-        ?.fields.find((f) => f.kind === "timer");
-      if (!timer) throw new Error("Timer field missing");
-      const now = Date.now();
-      const sides = nursingSeconds(s.session, now);
-      const total = s.session.nursing
-        ? sides.left + sides.right
-        : elapsedSeconds(s.session, now);
-      const method = s.types
-        .find((t) => t.id === s.session?.type)
-        ?.fields.find(
-          (f) =>
-            f.kind === "choice" &&
-            f.id === "method" &&
-            f.options.split(",").some((option) => option.trim() === "Nursing"),
-        );
-      const record: CareRecord = {
-        id: crypto.randomUUID(),
-        child: s.session.child,
-        type: s.session.type,
-        time: s.session.time,
-        values: {
-          [timer.id]: Math.round(total / 6) / 10,
-          ...(s.session.nursing && method && { [method.id]: "Nursing" }),
-        },
-        note: "",
-        ...(s.session.nursing && {
-          nursing: {
-            startedAt: s.session.nursing.startedAt,
-            endedAt: new Date(now).toISOString(),
-            leftSeconds: sides.left,
-            rightSeconds: sides.right,
-          },
-        }),
-      };
+      const record = finishedSessionRecord(s);
       return { ...s, records: [record, ...s.records], session: null };
     }, "Timed record saved");
     if (saved) setNursingOpen(false);
+    return saved;
+  }
+  /** Applies an action queued by a widget or Live Activity; replays are no-ops. */
+  function applyWidgetAction(action: FeedingAction) {
+    const saved = commit((s) => applyFeedingAction(s, action));
+    if (saved && !current.current?.session) setNursingOpen(false);
     return saved;
   }
   function stockChange(id: string, delta: number) {
@@ -418,6 +389,7 @@ export function useWorkspaceState() {
     changeNursingSide,
     editSessionTime,
     discardSession,
+    applyWidgetAction,
     stockChange,
     addSupply,
     undo: removed ? undo : null,

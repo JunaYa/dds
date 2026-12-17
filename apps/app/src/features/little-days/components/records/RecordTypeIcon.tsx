@@ -10,6 +10,7 @@ const typeIcons = new Map<string, AppIcon>([
   ["vaccine", Icons.careVaccination],
   ["growth", Icons.careGrowth],
   ["vitamin", Icons.careVitamins],
+  ["pump", Icons.carePumping],
   ["cali-pump", Icons.carePumping],
   ["cali-temperature", Icons.careTemperature],
   ["cali-sun", Icons.careSun],

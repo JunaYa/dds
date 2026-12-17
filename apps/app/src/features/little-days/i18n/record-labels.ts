@@ -1,6 +1,6 @@
-import { defaultTypes, type RecordType, type Field } from "../domain/model";
+import { defaultTypes, pumpType, type RecordType, type Field } from "../domain/model";
 import type { Translate } from "./translate";
-const builtins = defaultTypes();
+const builtins = [...defaultTypes(), pumpType()];
 export function typeName(type: RecordType, tr: Translate) {
   const original = builtins.find((item) => item.id === type.id);
   return original?.name === type.name ? tr(type.name) : type.name;

@@ -94,3 +94,30 @@ it.each([
   expect(screen.getByLabelText("Record type")).toHaveValue(type);
   expect(loadWorkspace().data.records).toHaveLength(0);
 });
+
+it("applies queued feeding actions from widgets and publishes the nursing timer", async () => {
+  const queue = [
+    { id: "10000000-0000-4000-8000-000000000001", kind: "startNursing", child: "b", at: Date.now() - 60_000 },
+    { id: "not-valid", kind: "explode" },
+    { id: "10000000-0000-4000-8000-000000000002", kind: "switchSide", side: "right", at: Date.now() - 30_000 },
+  ];
+  invoke.mockImplementation(async (command: string, args?: { id: string }) => {
+    if (command === "plugin:native-navigation|nextFeedingAction") return queue[0] ?? null;
+    if (command === "plugin:native-navigation|dismissFeedingAction") queue.splice(queue.findIndex(item => item.id === args!.id), 1);
+    return null;
+  });
+  render(<OverlayProvider><LocaleProvider><WorkspaceProvider><RecentRecordBridge /></WorkspaceProvider></LocaleProvider></OverlayProvider>);
+  await waitFor(() => expect(queue).toHaveLength(0));
+  expect(loadWorkspace().data.session).toMatchObject({ child: "b", nursing: { side: "right" } });
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("plugin:native-navigation|updateWidgetSnapshot",
+    expect.objectContaining({ feeding: expect.objectContaining({ session: expect.objectContaining({ child: "b", side: "right" }) }) })));
+});
+
+it("does not publish feeding data or read feeding actions on Android", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+  invoke.mockResolvedValue(null);
+  render(<OverlayProvider><LocaleProvider><WorkspaceProvider><RecentRecordBridge /></WorkspaceProvider></LocaleProvider></OverlayProvider>);
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("plugin:native-navigation|updateWidgetSnapshot", expect.anything()));
+  expect(invoke).not.toHaveBeenCalledWith("plugin:native-navigation|nextFeedingAction");
+  expect(invoke.mock.calls.find(([command]) => command === "plugin:native-navigation|updateWidgetSnapshot")![1]).not.toHaveProperty("feeding");
+});

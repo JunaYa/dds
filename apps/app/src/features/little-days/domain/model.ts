@@ -312,6 +312,18 @@ export function defaultTypes(): RecordType[] {
     },
   ];
 }
+/** Built-in pumping type, added on demand (for example by the pumping widget) rather than to every workspace. */
+export const PUMP_TYPE_ID = "pump";
+export function pumpType(): RecordType {
+  return {
+    id: PUMP_TYPE_ID, name: "Pumping", icon: "bottle", description: "Pumped milk.",
+    fields: [
+      { id: "amount", kind: "measure", label: "Amount", unit: "mL", options: "" },
+      { id: "duration", kind: "timer", label: "Duration", unit: "min", options: "" },
+      { id: "note", kind: "text", label: "Notes", unit: "", options: "" },
+    ],
+  };
+}
 export function emptyWorkspace(): Workspace {
   return {
     version: 1,

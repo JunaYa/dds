@@ -664,4 +664,6 @@ export const messages: Record<string, string> = {
   "Sync from cloud": "从云端同步",
   "Restore from a backup file": "从备份文件恢复",
   "Cloud data has changes that need review on another device first.": "云端数据有待处理的冲突，请先在其他设备上处理。",
+  "Pumping": "吸奶",
+  "Pumped milk.": "记录吸出的母乳。",
 };
