@@ -3,7 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SyncProvider } from "./SyncProvider";
 import { useCloudSync } from "./SyncContext";
 import { emptyWorkspace, type Workspace } from "../domain/model";
-import { trackChanges } from "./engine";
+import { conflicts, trackChanges } from "./engine";
+import { loadRecovery } from "../storage/workspace";
+import type { JoinPreview } from "./SyncContext";
 const cloud = vi.hoisted(() => ({ pull: vi.fn(), push: vi.fn(), status: vi.fn(), app: {} as Record<string, unknown> }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
 const platform = vi.hoisted(() => ({ ios: false }));
@@ -30,7 +32,7 @@ it("does not resume or enable a stored cloud binding in the iOS release", async 
   platform.ios = true;
   vi.stubEnv("DEV", false);
   const view = render();
-  await act(async () => { await view.result.current.enable("icloud"); });
+  await act(async () => { expect(await view.result.current.preview("icloud")).toBeNull(); });
   expect(view.result.current.binding).toBeNull();
   expect(cloud.status).not.toHaveBeenCalled();
   expect(cloud.pull).not.toHaveBeenCalled();
@@ -77,4 +79,80 @@ it("does not send local data when the cloud binding belongs to another account",
   const view=render();
   await waitFor(()=>expect(view.result.current.error).toMatch(/Reconnect/));
   expect(cloud.push).not.toHaveBeenCalled();
+});
+
+const cloudActor = "10000000-0000-4000-8000-000000000009";
+function cloudState(rename = false) {
+  const cloudData: Workspace = { ...emptyWorkspace(), children: [{ id: "c", name: "Cloud", birthday: "2026-01-01" }], child: "c" };
+  if (rename) cloudData.types = cloudData.types.map((t, i) => i === 0 ? { ...t, name: "Custom" } : t);
+  return trackChanges(null, cloudData, cloudActor);
+}
+function unbound(next: Workspace = { ...emptyWorkspace(), children: [{ id: "baby", name: "Baby", birthday: "2026-01-01" }], child: "baby" }) {
+  localStorage.removeItem("little-days.cloud-binding");
+  data = next; raw = JSON.stringify(data);
+  cloud.status.mockResolvedValue({ configured: true, connected: true, account: "test" });
+}
+async function previewed(remote = cloudState()) {
+  cloud.pull.mockResolvedValue([remote]);
+  const view = render();
+  let preview: JoinPreview | null = null;
+  await act(async () => { preview = await view.result.current.preview("icloud"); });
+  return { view, preview: preview! as JoinPreview };
+}
+it("preview reads the cloud without uploading or binding", async () => {
+  unbound();
+  const { view, preview } = await previewed();
+  expect(preview.cloudChildren[0].id).toBe("c");
+  expect(cloud.push).not.toHaveBeenCalled();
+  expect(view.result.current.binding).toBeNull();
+  expect(localStorage.getItem("little-days.cloud-binding")).toBeNull();
+  expect(cloud.app.acceptSync).not.toHaveBeenCalled();
+});
+it("join merges the chosen child and then uploads", async () => {
+  unbound({ ...emptyWorkspace(), children: [{ id: "baby", name: "Baby", birthday: "2026-01-01" }], child: "baby", records: [{ id: "r1", child: "baby", type: "feed", time: "2026-10-01T12:00", values: {}, note: "" }] });
+  const { view, preview } = await previewed();
+  let ok = false;
+  await act(async () => { ok = await view.result.current.join(preview, { mode: "merge", targets: { baby: "c" } }); });
+  expect(ok).toBe(true);
+  expect(data.children.map(c => c.id)).toEqual(["c"]);
+  expect(data.syncOwner).toBe("icloud:test");
+  expect(view.result.current.binding).toEqual({ provider: "icloud", account: "test" });
+  await waitFor(() => expect(cloud.push).toHaveBeenCalled());
+  expect(cloud.push.mock.calls[0][2].entries.some((e: { collection: string; id: string }) => e.collection === "children" && e.id === "baby")).toBe(false);
+  expect(cloud.push.mock.calls[0][2].entries.find((e: { id: string }) => e.id === "r1").versions[0].value.child).toBe("c");
+});
+it("joins a fresh device by adopting cloud data", async () => {
+  unbound(emptyWorkspace());
+  const { view, preview } = await previewed(cloudState(true));
+  await act(async () => { await view.result.current.join(preview, { mode: "replace" }); });
+  expect(data.children.map(c => c.id)).toEqual(["c"]);
+  expect(conflicts(data.sync!)).toHaveLength(0);
+  expect(Object.keys(data.sync!.clock)).toEqual([cloudActor]);
+});
+it("replace saves a recovery copy first", async () => {
+  unbound();
+  const { view, preview } = await previewed();
+  await act(async () => { await view.result.current.join(preview, { mode: "replace" }); });
+  expect(loadRecovery()!.workspace.children[0].id).toBe("baby");
+  expect(data.children.map(c => c.id)).toEqual(["c"]);
+});
+it("rejects a stale preview", async () => {
+  unbound();
+  const { view, preview } = await previewed();
+  data = { ...data, children: [{ ...data.children[0], name: "Edited" }] }; raw = JSON.stringify(data);
+  let ok = true;
+  await act(async () => { ok = await view.result.current.join(preview, { mode: "replace" }); });
+  expect(ok).toBe(false);
+  expect(view.result.current.error).toMatch(/Review again/);
+  expect(view.result.current.binding).toBeNull();
+  expect(cloud.push).not.toHaveBeenCalled();
+});
+it("refuses to join while a timer runs", async () => {
+  unbound();
+  const { view, preview } = await previewed();
+  cloud.app.session = { child: "baby", type: "feed", time: "2026-10-01T12:00", started: 0, elapsed: 0 };
+  let ok = true;
+  await act(async () => { ok = await view.result.current.join(preview, { mode: "replace" }); });
+  expect(ok).toBe(false);
+  expect(localStorage.getItem("little-days.cloud-binding")).toBeNull();
 });

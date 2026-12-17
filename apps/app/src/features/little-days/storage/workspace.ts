@@ -35,6 +35,9 @@ export function saveImportWorkspace(data: Workspace, before: Workspace, expected
   localStorage.setItem(RECOVERY_KEY, JSON.stringify({ savedAt: new Date().toISOString(), workspace: workspaceSchema.parse(before) }));
   return saveWorkspace(data, expected);
 }
+export function saveRecoveryCopy(workspace: Workspace) {
+  localStorage.setItem(RECOVERY_KEY, JSON.stringify({ savedAt: new Date().toISOString(), workspace: workspaceSchema.parse(workspace) }));
+}
 export function loadRecovery(): { savedAt: string; workspace: Workspace } | null {
   const raw = localStorage.getItem(RECOVERY_KEY);
   if (!raw) return null;
