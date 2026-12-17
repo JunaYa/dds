@@ -9,7 +9,9 @@ import { NativeSelect } from "@vita/ui/select";
 import { useApp } from "../hooks/useApp";
 import { useI18n } from "../i18n/useI18n";
 import { isIosApp } from "../components/layout/ios-platform";
-import { useCloudSync } from "./SyncContext";
+import { useCloudSync, type JoinPreview } from "./SyncContext";
+import { CloudJoin } from "./CloudJoin";
+import { isFreshWorkspace, type JoinChoice } from "./join";
 import { beginAuthorization, pollAuthorization, disconnectProvider, cloudStatus, vaultStatus, setupVault, unlockVault, pushCloudBackup, type Provider, type VaultStatus } from "./transport";
 import { conflictKey, conflicts, versionKey, materialize } from "./engine";
 import { saveBackupFile } from "../backup/files";
@@ -17,14 +19,14 @@ import { exportBackup } from "../backup/backup";
 
 import { availableProviders, cloudSyncAvailable, providerDefinition } from "./providers";
 
-export function CloudSettings() {
+export function CloudSettings({ onJoined }: { onJoined?: () => void } = {}) {
   const { tr } = useI18n();
   if (!cloudSyncAvailable()) return <p>{tr("Cloud sync is unavailable in this version. You can export and restore backups.")}</p>;
   if (!isTauri()) return <p>{tr("Cloud sync is available in the installed app.")}</p>;
-  return <InstalledCloudSettings />;
+  return <InstalledCloudSettings onJoined={onJoined} />;
 }
 
-function InstalledCloudSettings() {
+function InstalledCloudSettings({ onJoined }: { onJoined?: () => void }) {
   const { data, session } = useApp();
   const { tr } = useI18n();
   const sync = useCloudSync();
@@ -46,6 +48,8 @@ function InstalledCloudSettings() {
   const [authorizing, setAuthorizing] = useState(false);
   const [authorization, setAuthorization] = useState<{ url: string; expiresAt: number } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [joinPreview, setJoinPreview] = useState<JoinPreview | null>(null);
+  const [checking, setChecking] = useState(false);
   const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const formatError = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -190,6 +194,44 @@ function InstalledCloudSettings() {
     </section>
   ) : null;
 
+  const finishJoin = () => { setJoinPreview(null); setConfirmed(false); onJoined?.(); };
+  const startJoin = async (preview: JoinPreview, choice: JoinChoice) => {
+    setChecking(true);
+    try { if (await sync.join(preview, choice)) finishJoin(); }
+    finally { setChecking(false); }
+  };
+  const checkCloud = async () => {
+    setChecking(true); setConfirmed(false);
+    try {
+      const preview = await sync.preview(provider);
+      if (!preview || !data) return;
+      // A device without its own data adopts the cloud directly: there is nothing to combine.
+      if (preview.cloudChildren.length && isFreshWorkspace(data)) {
+        if (await sync.join(preview, { mode: "replace" })) finishJoin();
+        return;
+      }
+      setJoinPreview(preview);
+    } finally { setChecking(false); }
+  };
+  const fresh = !!data && isFreshWorkspace(data);
+  const cancelJoin = () => { setJoinPreview(null); setConfirmed(false); };
+  const joinStep = joinPreview && (joinPreview.cloudChildren.length && data?.children.length
+    ? <CloudJoin preview={joinPreview} onDone={finishJoin} onCancel={cancelJoin} />
+    : <>
+      {fresh || !data?.children.length
+        ? <p>{tr("The cloud has no data yet. Records you create on this device will be uploaded.")}</p>
+        : <label className="backup-confirm">
+          <NativeInput type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+          <span>{tr("Upload this device’s records to this account and merge changes from my other devices.")}</span>
+        </label>}
+      <div className="cloud-actions">
+        <Button type="button" disabled={checking || sync.busy || !!session || (!fresh && !!data?.children.length && !confirmed)} onClick={() => void startJoin(joinPreview, { mode: "merge", targets: {} })}>
+          {tr("Start sync")}
+        </Button>
+        <Button type="button" variant="outline" disabled={checking} onClick={cancelJoin}>{tr("Cancel")}</Button>
+      </div>
+    </>);
+
   const enableSyncSection = !sync.binding ? (
     <section className="settings-section">
       <div className="cloud-section-head">
@@ -201,15 +243,12 @@ function InstalledCloudSettings() {
       </div>
       {enableHint && <p>{enableHint}</p>}
       {session && <p>{tr("Finish the current timer before syncing.")}</p>}
-      <label className="backup-confirm">
-        <NativeInput type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-        <span>{tr("Upload this device’s records to this account and merge changes from my other devices.")}</span>
-      </label>
-      <div className="cloud-actions">
-        <Button type="button" disabled={!ready || !confirmed || !!session || sync.busy || vault === "uninitialized" || vault === "locked"} onClick={() => void sync.enable(provider)}>
-          {tr("Enable automatic sync")}
+      {joinStep || <div className="cloud-actions">
+        <Button type="button" disabled={!ready || checking || !!session || sync.busy || vault === "uninitialized" || vault === "locked"} onClick={() => void checkCloud()}>
+          {tr("Next")}
         </Button>
-      </div>
+      </div>}
+      {checking && <p role="status">{tr("Checking cloud data…")}</p>}
       <p>{tr("Changes sync while the app is open and when it returns to the foreground. Offline changes are kept and retried automatically.")}</p>
     </section>
   ) : null;

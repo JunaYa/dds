@@ -1,10 +1,25 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CloudSettings } from "./CloudSettings";
-import { emptyWorkspace } from "../domain/model";
+import { emptyWorkspace, type Workspace } from "../domain/model";
+import { trackChanges } from "./engine";
+import { cloudChildren } from "./join";
+const cloudActor = "10000000-0000-4000-8000-000000000001";
+function withChildren(): Workspace {
+  return { ...emptyWorkspace(), child: "a", children: [
+    { id: "a", name: "Mia", birthday: "2026-01-01" },
+    { id: "b", name: "Leo", birthday: "2026-02-02" },
+  ] };
+}
+function previewOf(children: Workspace["children"]) {
+  const remote = trackChanges(null, { ...emptyWorkspace(), children, child: children[0]?.id ?? "" }, cloudActor);
+  return { provider: "alipan", account: "test", remote, cloudChildren: cloudChildren(remote), raw: null };
+}
 const cloud = vi.hoisted(() => ({
   status: vi.fn(),
-  enable: vi.fn(),
+  preview: vi.fn(),
+  join: vi.fn(),
+  data: null as unknown as Workspace,
   native: true,
   ios: false,
   begin: vi.fn(),
@@ -17,7 +32,7 @@ const cloud = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => cloud.native, invoke: vi.fn() }));
 vi.mock("../components/layout/ios-platform", () => ({ isIosApp: () => cloud.ios }));
-vi.mock("../hooks/useApp", () => ({ useApp: () => ({ data: emptyWorkspace(), session: null }) }));
+vi.mock("../hooks/useApp", () => ({ useApp: () => ({ data: cloud.data, session: null }) }));
 vi.mock("../i18n/useI18n", () => ({ useI18n: () => ({ tr: (text: string) => text }) }));
 vi.mock("./transport", () => ({
   cloudStatus: cloud.status,
@@ -29,9 +44,11 @@ vi.mock("./transport", () => ({
   unlockVault: cloud.unlockVault,
   pushCloudBackup: cloud.pushCloudBackup,
 }));
-vi.mock("./SyncContext", () => ({ useCloudSync: () => ({ binding:null,busy:false,error:"",lastSync:"",enable:cloud.enable }) }));
+vi.mock("./SyncContext", () => ({ useCloudSync: () => ({ binding:null,busy:false,error:"",lastSync:"",preview:cloud.preview,join:cloud.join }) }));
 beforeEach(() => {
   vi.clearAllMocks();
+  cloud.data = emptyWorkspace();
+  cloud.join.mockResolvedValue(true);
   cloud.native=true;
   cloud.ios=false;
   cloud.vaultStatus.mockResolvedValue({ state: "unsupported" });
@@ -41,16 +58,21 @@ it("does not offer authorization for an unconfigured application", async () => {
   cloud.status.mockResolvedValue({configured:false,connected:false});render(<CloudSettings />);
   await screen.findByText(/not configured in this build/);
   expect(screen.queryByRole("button",{name:"Connect Alipan"})).not.toBeInTheDocument();
-  expect(screen.getByRole("button",{name:"Enable automatic sync"})).toBeDisabled();
-  expect(cloud.enable).not.toHaveBeenCalled();
+  expect(screen.getByRole("button",{name:"Next"})).toBeDisabled();
+  expect(cloud.preview).not.toHaveBeenCalled();
 });
-it("requires explicit upload consent even for an already authorized account", async () => {
-  cloud.status.mockResolvedValue({configured:true,connected:true,account:"test"});render(<CloudSettings />);
+it("requires explicit upload consent when the cloud is empty and this device has data", async () => {
+  cloud.data = withChildren();
+  cloud.status.mockResolvedValue({configured:true,connected:true,account:"test"});
+  cloud.preview.mockResolvedValue(previewOf([]));
+  render(<CloudSettings />);
   await screen.findByRole("button",{name:"Reconnect Alipan"});
-  const enable=screen.getByRole("button",{name:"Enable automatic sync"});expect(enable).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Next"}));
+  const start=await screen.findByRole("button",{name:"Start sync"});expect(start).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox",{name:/Upload this device/}));
-  await waitFor(()=>expect(enable).toBeEnabled());fireEvent.click(enable);
-  expect(cloud.enable).toHaveBeenCalledWith("alipan");
+  await waitFor(()=>expect(start).toBeEnabled());fireEvent.click(start);
+  expect(cloud.preview).toHaveBeenCalledWith("alipan");
+  await waitFor(()=>expect(cloud.join).toHaveBeenCalledWith(expect.objectContaining({account:"test"}),{mode:"merge",targets:{}}));
 });
 it("does not call native transports in the browser", () => {
   cloud.native=false;render(<CloudSettings />);
@@ -114,8 +136,7 @@ it("blocks enabling sync while vault is uninitialized and displays generated rec
   cloud.setupVault.mockResolvedValue({ state: "unlocked", keyId: "k1", recoveryCode: "REC-1234-ABCD" });
   render(<CloudSettings />);
   await screen.findByText(/End-to-end encryption protects your cloud data/);
-  fireEvent.click(screen.getByRole("checkbox", { name: /Upload this device/ }));
-  const enable = screen.getByRole("button", { name: "Enable automatic sync" });
+  const enable = screen.getByRole("button", { name: "Next" });
   expect(enable).toBeDisabled();
   expect(screen.getByRole("button", { name: "Set encryption passphrase" })).toBeDisabled();
 
@@ -132,8 +153,7 @@ it("prompts for passphrase when vault is locked, unlocks via unlockVault, and re
   cloud.unlockVault.mockResolvedValue({ state: "unlocked", keyId: "k1" });
   render(<CloudSettings />);
   await screen.findByText(/Cloud data is encrypted/);
-  fireEvent.click(screen.getByRole("checkbox", { name: /Upload this device/ }));
-  const enable = screen.getByRole("button", { name: "Enable automatic sync" });
+  const enable = screen.getByRole("button", { name: "Next" });
   expect(enable).toBeDisabled();
 
   const unlock = screen.getByRole("button", { name: "Unlock sync encryption" });
@@ -187,4 +207,59 @@ it("unlocks sync encryption when submitting the passphrase form via Enter", asyn
 
   await screen.findByText(/End-to-end sync encryption unlocked/);
   expect(cloud.unlockVault).toHaveBeenCalledWith("alipan", "enter-unlock-pass");
+});
+
+async function openPreview(local: Workspace, cloudKids: Workspace["children"]) {
+  cloud.data = local;
+  cloud.status.mockResolvedValue({ configured: true, connected: true, account: "test" });
+  cloud.preview.mockResolvedValue(previewOf(cloudKids));
+  const onJoined = vi.fn();
+  render(<CloudSettings onJoined={onJoined} />);
+  await screen.findByRole("button", { name: "Reconnect Alipan" });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  return onJoined;
+}
+const cloudKids = [{ id: "c1", name: "Mia", birthday: "2026-01-01" }, { id: "c2", name: "Other", birthday: "2025-05-05" }];
+
+it("shows the merge choices when both sides have children", async () => {
+  const onJoined = await openPreview(withChildren(), cloudKids);
+  await screen.findByRole("radio", { name: "Merge this device’s data into the cloud" });
+  expect(screen.getByRole("radio", { name: "Use cloud data and replace this device’s data" })).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Mia/)).toHaveValue("c1");
+  expect(screen.getByLabelText(/^Leo/)).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Start sync" }));
+  await waitFor(() => expect(cloud.join).toHaveBeenCalledWith(expect.anything(), { mode: "merge", targets: { a: "c1", b: "" } }));
+  await waitFor(() => expect(onJoined).toHaveBeenCalled());
+});
+
+it("replace requires confirmation", async () => {
+  await openPreview(withChildren(), cloudKids);
+  fireEvent.click(await screen.findByRole("radio", { name: "Use cloud data and replace this device’s data" }));
+  const start = screen.getByRole("button", { name: "Start sync" });
+  expect(start).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: "I confirm replacing this device’s data." }));
+  expect(start).toBeEnabled();
+  fireEvent.click(start);
+  await waitFor(() => expect(cloud.join).toHaveBeenCalledWith(expect.anything(), { mode: "replace" }));
+});
+
+it("duplicate targets block start", async () => {
+  await openPreview(withChildren(), cloudKids);
+  fireEvent.change(await screen.findByLabelText(/^Leo/), { target: { value: "c1" } });
+  expect(screen.getByRole("alert")).toHaveTextContent("Choose a different cloud child for each local child.");
+  expect(screen.getByRole("button", { name: "Start sync" })).toBeDisabled();
+});
+
+it("fresh device restores without choices", async () => {
+  const onJoined = await openPreview(emptyWorkspace(), cloudKids);
+  await waitFor(() => expect(cloud.join).toHaveBeenCalledWith(expect.anything(), { mode: "replace" }));
+  await waitFor(() => expect(onJoined).toHaveBeenCalled());
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
+
+it("empty cloud on a fresh device explains and still enables", async () => {
+  await openPreview(emptyWorkspace(), []);
+  await screen.findByText(/The cloud has no data yet/);
+  fireEvent.click(screen.getByRole("button", { name: "Start sync" }));
+  await waitFor(() => expect(cloud.join).toHaveBeenCalledWith(expect.anything(), { mode: "merge", targets: {} }));
 });

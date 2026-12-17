@@ -377,6 +377,13 @@
 .cloud-actions > button {
   min-height: 44px;
 }
+.cloud-join {
+  display: grid;
+  gap: 4px;
+}
+.cloud-join .backup-modes {
+  margin: 8px 0;
+}
 .cloud-divider {
   font-size: 13px;
   color: var(--muted-foreground);
