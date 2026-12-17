@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { defaultTypes, emptyWorkspace, type Workspace } from "../domain/model";
+import { defaultTypes, emptyWorkspace, workspaceSchema, type Workspace } from "../domain/model";
 import { conflicts, emptyState, mergeStates, trackChanges } from "./engine";
 import { cloudChildren, combineRemote, defaultTargets, isFreshWorkspace, planCloudJoin } from "./join";
 
@@ -106,4 +106,65 @@ it("detects a fresh workspace", () => {
   expect(isFreshWorkspace(emptyWorkspace())).toBe(true);
   expect(isFreshWorkspace({ ...emptyWorkspace(), types: defaultTypes() })).toBe(true);
   expect(isFreshWorkspace(localWorkspace())).toBe(false);
+});
+
+function conflictedCloud() {
+  const base = cloudWorkspace();
+  const state = trackChanges(null, base, cloudActor);
+  const left = structuredClone(base); left.children[0].name = "Left";
+  const right = structuredClone(base); right.children[0].name = "Right";
+  return mergeStates(trackChanges(base, left, cloudActor, state), trackChanges(base, right, otherActor, state));
+}
+
+it("merge join against a conflicted cloud yields a valid workspace with cloud data", () => {
+  const local = { ...localWorkspace(), children: [localWorkspace().children[0]] };
+  const { workspace, state } = planCloudJoin(local, conflictedCloud(), actor, { mode: "merge", targets: { a: "c" } });
+  expect(workspaceSchema.safeParse(workspace).success).toBe(true);
+  expect(workspace.children.map(c => c.id)).toEqual(["c"]);
+  expect(workspace.records.map(r => r.id).sort()).toEqual(["r-cloud", "r1", "r2"]);
+  expect(conflicts(state).length).toBeGreaterThan(0);
+});
+
+it("replace against a conflicted cloud still shows cloud data", () => {
+  const { workspace } = planCloudJoin(localWorkspace(), conflictedCloud(), actor, { mode: "replace" });
+  expect(workspaceSchema.safeParse(workspace).success).toBe(true);
+  expect(workspace.children.map(c => c.id)).toEqual(["c"]);
+  expect(workspace.records.map(r => r.id)).toEqual(["r-cloud"]);
+});
+
+it("keeps the local type when local records do not fit the customized cloud type", () => {
+  const cloud = { ...cloudWorkspace(), records: [] };
+  const feed = cloud.types.find(t => t.id === "feed")!;
+  cloud.types = cloud.types.map(t => t.id === "feed" ? { ...t, fields: feed.fields.filter(f => f.id !== "amount") } : t);
+  const local = localWorkspace();
+  local.records = local.records.map(r => ({ ...r, values: { amount: 120 } }));
+  const { workspace, state } = planCloudJoin(local, trackChanges(null, cloud, cloudActor), actor, { mode: "merge", targets: { a: "c" } });
+  expect(workspaceSchema.safeParse(workspace).success).toBe(true);
+  expect(conflicts(state).some(e => e.collection === "types" && e.id === "feed")).toBe(true);
+  expect(workspace.types.find(t => t.id === "feed")!.fields.some(f => f.id === "amount")).toBe(true);
+});
+
+it("rejoining the same account keeps this device's causal history", () => {
+  const local = cloudWorkspace();
+  local.sync = trackChanges(null, local, actor);
+  const elsewhere = { ...structuredClone(local), records: [] };
+  const remote = trackChanges(local, elsewhere, otherActor, local.sync);
+  const { workspace, state } = planCloudJoin(local, remote, actor, { mode: "merge", targets: { c: "c" } }, { history: true });
+  expect(conflicts(state)).toHaveLength(0);
+  expect(workspace.records).toHaveLength(0);
+});
+
+it("keeps a same-id child as a separate profile", () => {
+  const local: Workspace = { ...cloudWorkspace(), records: [{ id: "r-local", child: "c", type: "feed", time: "2026-10-05T12:00", values: {}, note: "" }] };
+  const { workspace, state } = planCloudJoin(local, remote(), actor, { mode: "merge", targets: { c: "" } });
+  expect(conflicts(state)).toHaveLength(0);
+  expect(workspace.children).toHaveLength(2);
+  const copy = workspace.children.find(c => c.id !== "c")!;
+  expect(workspace.records.find(r => r.id === "r-local")!.child).toBe(copy.id);
+});
+
+it("a workspace with customized types is not fresh", () => {
+  const custom = emptyWorkspace();
+  custom.types = custom.types.map((t, i) => i === 0 ? { ...t, name: "Custom" } : t);
+  expect(isFreshWorkspace(custom)).toBe(false);
 });

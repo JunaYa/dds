@@ -1,4 +1,4 @@
-import { childSchema, defaultTypes, emptyWorkspace, recordSchema, type Workspace } from "../domain/model";
+import { childSchema, defaultTypes, emptyWorkspace, recordSchema, typeSchema, workspaceSchema, type CareRecord, type RecordType, type Workspace } from "../domain/model";
 import { canonical, emptyState, materialize, mergeStates, trackChanges } from "./engine";
 import type { SyncState } from "./schema";
 
@@ -39,42 +39,77 @@ export function defaultTargets(local: Workspace, cloud: CloudChild[]): Record<st
 }
 
 export function isFreshWorkspace(local: Workspace) {
-  return !local.children.length && !local.records.length && !local.supplies.length;
+  return !local.children.length && !local.records.length && !local.supplies.length && canonical(local.types) === canonical(defaultTypes());
 }
 
-function materializeOrKeep(base: Workspace, state: SyncState): Workspace {
-  try { return materialize(base, state); }
-  catch { return { ...base, sync: state }; }
+/**
+ * Shows the merged data even when it still has conflicts, preferring `prefer`'s versions and
+ * otherwise the first one, so the existing conflict review starts from real cloud data.
+ */
+function visible(base: Workspace, state: SyncState, prefer?: string): Workspace {
+  try { return materialize(base, state); } catch { /* show one version per entry below */ }
+  const picked = { ...state, entries: state.entries.map(e => ({ ...e, versions: [e.versions.find(v => v.device === prefer) ?? e.versions[0]] })) };
+  try { return { ...materialize(base, picked), sync: state }; }
+  catch { throw Error("Cloud data has changes that need review on another device first."); }
 }
 
-export function planCloudJoin(local: Workspace, remote: SyncState, actor: string, choice: JoinChoice): { workspace: Workspace; state: SyncState } {
+function fitsType(type: RecordType, records: CareRecord[]) {
+  const child = { id: "check", name: "check", birthday: "2026-01-01" };
+  return workspaceSchema.safeParse({ ...emptyWorkspace(), children: [child], child: child.id, types: [type], records: records.map(r => ({ ...r, child: child.id })) }).success;
+}
+
+export type JoinOptions = { /** Reuse this device's existing sync history for the same account. */ history?: boolean };
+
+export function planCloudJoin(local: Workspace, remote: SyncState, actor: string, choice: JoinChoice, options: JoinOptions = {}): { workspace: Workspace; state: SyncState } {
   if (choice.mode === "replace") {
-    return { state: remote, workspace: materializeOrKeep({ ...emptyWorkspace(), session: null }, remote) };
+    return { state: remote, workspace: visible({ ...emptyWorkspace(), session: null }, remote) };
   }
+  const history = options.history && local.sync ? local.sync : null;
   const cloud = new Set(cloudChildren(remote).map(c => c.id));
   const used = new Set<string>();
-  const targets = new Map<string, string>();
+  const merged = new Map<string, string>();
+  const renamed = new Map<string, string>();
   for (const child of local.children) {
     const target = choice.targets[child.id] ?? "";
-    if (!target) continue;
+    if (!target) {
+      // Keeping a child that shares a cloud id as new needs its own id, or it would conflict with the cloud profile.
+      if (cloud.has(child.id) && !history) renamed.set(child.id, crypto.randomUUID());
+      continue;
+    }
     if (!cloud.has(target) || used.has(target)) throw Error("Choose a different cloud child for each local child.");
-    used.add(target); targets.set(child.id, target);
+    used.add(target); merged.set(child.id, target);
   }
+  const remap = (id: string) => merged.get(id) ?? renamed.get(id) ?? id;
   const mapped = structuredClone(local);
-  mapped.children = mapped.children.filter(c => !targets.has(c.id) || targets.get(c.id) === c.id);
-  mapped.records = mapped.records.map(r => ({ ...r, child: targets.get(r.child) ?? r.child }));
-  mapped.child = targets.get(local.child) ?? local.child;
-  // Unchanged built-in types defer to the cloud so a customized cloud copy is not reported as a conflict.
-  const defaults = new Map(defaultTypes().map(t => [t.id, canonical(t)]));
-  const remoteTypes = new Set(remote.entries.filter(e => e.collection === "types").map(e => e.id));
-  const remoteChildren = new Set(remote.entries.filter(e => e.collection === "children").map(e => e.id));
-  // A merged child that shares the cloud id keeps the cloud profile, so it is not written locally either.
-  const tracked = {
-    ...mapped,
-    types: mapped.types.filter(t => !(remoteTypes.has(t.id) && defaults.get(t.id) === canonical(t))),
-    children: mapped.children.filter(c => !(targets.get(c.id) === c.id && remoteChildren.has(c.id))),
-  };
-  const state = mergeStates(remote, trackChanges(null, tracked as Workspace, actor));
-  const base = { ...mapped, children: mapped.children.filter(c => !targets.has(c.id)) };
-  return { state, workspace: materializeOrKeep(base, state) };
+  mapped.children = mapped.children
+    .filter(c => !merged.has(c.id) || merged.get(c.id) === c.id)
+    .map(c => ({ ...c, id: remap(c.id) }));
+  mapped.records = mapped.records.map(r => ({ ...r, child: remap(r.child) }));
+  mapped.child = local.child ? remap(local.child) : local.child;
+  if (mapped.session) mapped.session = { ...mapped.session, child: remap(mapped.session.child) };
+  delete mapped.sync;
+
+  let state: SyncState;
+  if (history) {
+    const { sync: _sync, ...before } = local;
+    state = trackChanges(before as Workspace, mapped, actor, mergeStates(remote, history));
+  } else {
+    // Unchanged built-in types defer to the cloud when local records still fit the cloud copy,
+    // so a customized cloud type is not reported as a conflict.
+    const defaults = new Map(defaultTypes().map(t => [t.id, canonical(t)]));
+    const remoteTypes = new Map(remote.entries.filter(e => e.collection === "types").map(e => [e.id, typeSchema.safeParse(e.versions[0].value)]));
+    const remoteChildren = new Set(remote.entries.filter(e => e.collection === "children").map(e => e.id));
+    const tracked = {
+      ...mapped,
+      types: mapped.types.filter(t => {
+        const cloudType = remoteTypes.get(t.id);
+        return !(cloudType?.success && defaults.get(t.id) === canonical(t) && fitsType(cloudType.data, mapped.records.filter(r => r.type === t.id)));
+      }),
+      // A merged child that shares the cloud id keeps the cloud profile, so it is not written locally.
+      children: mapped.children.filter(c => !(merged.get(c.id) === c.id && remoteChildren.has(c.id))),
+    };
+    state = mergeStates(remote, trackChanges(null, tracked as Workspace, actor));
+  }
+  const base = { ...mapped, children: mapped.children.filter(c => !merged.has(c.id) || history) };
+  return { state, workspace: visible(base, state, actor) };
 }

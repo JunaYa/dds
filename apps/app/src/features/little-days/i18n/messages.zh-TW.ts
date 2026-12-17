@@ -665,4 +665,5 @@ export const traditionalMessages: Record<keyof typeof messages, string> = {
   "Already have data?": "已有資料？",
   "Sync from cloud": "從雲端同步",
   "Restore from a backup file": "從備份檔案恢復",
+  "Cloud data has changes that need review on another device first.": "雲端資料有待處理的衝突，請先在其他裝置上處理。",
 };

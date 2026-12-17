@@ -156,3 +156,24 @@ it("refuses to join while a timer runs", async () => {
   expect(ok).toBe(false);
   expect(localStorage.getItem("little-days.cloud-binding")).toBeNull();
 });
+it("rejoining the same account keeps this device's id and history", async () => {
+  localStorage.removeItem("little-days.cloud-binding");
+  localStorage.setItem("little-days.sync-device", actor);
+  cloud.status.mockResolvedValue({ configured: true, connected: true, account: "test" });
+  const { view, preview } = await previewed(data.sync!);
+  await act(async () => { await view.result.current.join(preview, { mode: "merge", targets: { baby: "baby" } }); });
+  expect(localStorage.getItem("little-days.sync-device")).toBe(actor);
+  expect(Object.keys(data.sync!.clock)).toEqual([actor]);
+});
+it("writes nothing extra when saving the joined data fails", async () => {
+  unbound();
+  localStorage.setItem("little-days.sync-device", actor);
+  const { view, preview } = await previewed();
+  cloud.app.acceptSync = vi.fn(() => { throw Error("Storage full"); });
+  let ok = true;
+  await act(async () => { ok = await view.result.current.join(preview, { mode: "replace" }); });
+  expect(ok).toBe(false);
+  expect(loadRecovery()).toBeNull();
+  expect(localStorage.getItem("little-days.sync-device")).toBe(actor);
+  expect(localStorage.getItem("little-days.cloud-binding")).toBeNull();
+});

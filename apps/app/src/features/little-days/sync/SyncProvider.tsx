@@ -99,12 +99,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (latest.current.session || snapshot.data.session) throw Error("Finish the current timer before syncing.");
       if (snapshot.raw !== preview.raw) throw Error("Records changed on this device. Review again.");
       const target = { provider: preview.provider, account: preview.account };
-      // A new actor prevents a previous cloud account's causal history from being reused.
-      const actor = crypto.randomUUID();
-      const { workspace } = planCloudJoin(snapshot.data, preview.remote, actor, choice);
+      const owner = `${target.provider}:${target.account}`;
+      // Rejoining the same account continues this device's history; otherwise a new actor prevents
+      // a previous cloud account's causal history from being reused.
+      const history = choice.mode === "merge" && !!snapshot.data.sync && snapshot.data.syncOwner === owner;
+      const actor = history ? deviceId() : crypto.randomUUID();
+      const { workspace } = planCloudJoin(snapshot.data, preview.remote, actor, choice, { history });
+      latest.current.acceptSync({ ...workspace, syncOwner: owner }, snapshot.raw);
       if (choice.mode === "replace" && !isFreshWorkspace(snapshot.data)) saveRecoveryCopy(snapshot.data);
-      localStorage.setItem("little-days.sync-device", actor);
-      latest.current.acceptSync({ ...workspace, syncOwner: `${target.provider}:${target.account}` }, snapshot.raw);
+      if (!history) localStorage.setItem("little-days.sync-device", actor);
       localStorage.setItem(KEY, JSON.stringify(target)); generation.current++; nextAttempt.current = 0;
       bindingRef.current = target; setBinding(target); setLastSync("");
       return true;
