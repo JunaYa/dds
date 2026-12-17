@@ -33,6 +33,11 @@
 		E68C146DD1A4A99827876F57 /* AudioIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9DCF9EC62F82DC362C8B32C /* AudioIntent.swift */; };
 		E998695BAB7BE0E6025BD64E /* AudioIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9DCF9EC62F82DC362C8B32C /* AudioIntent.swift */; };
 		F22465ED64C6A08C1A1E3D4E /* RecentRecordSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 236DE11DF17828CF19D62C03 /* RecentRecordSnapshot.swift */; };
+		A10000000000000000000013 /* FeedingWidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* FeedingWidgetState.swift */; };
+		A10000000000000000000014 /* FeedingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* FeedingIntents.swift */; };
+		A10000000000000000000015 /* FeedingWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* FeedingWidgets.swift */; };
+		A10000000000000000000016 /* FeedingWidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* FeedingWidgetState.swift */; };
+		A10000000000000000000017 /* FeedingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* FeedingIntents.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +102,9 @@
 		D3C48BDC3C22E2E3D0D26CDC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FAE378315D61EF5797FF9F35 /* RecentRecord.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RecentRecord.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		FBA73EE9E19B86041C9EB5CD /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		A10000000000000000000010 /* FeedingWidgetState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeedingWidgetState.swift; path = "../../plugins/native-navigation/ios/Sources/FeedingWidgetState.swift"; sourceTree = "<group>"; };
+		A10000000000000000000011 /* FeedingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeedingIntents.swift; path = RecentRecord/FeedingIntents.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* FeedingWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeedingWidgets.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -157,6 +165,7 @@
 				A10000000000000000000008 /* PrivacyInfo.xcprivacy */,
 				2090E5612E768DE9EC0D84C3 /* RecentRecord.entitlements */,
 				64FF90B64C561822867D4206 /* OpenRecentRecord.swift */,
+				A10000000000000000000012 /* FeedingWidgets.swift */,
 			);
 			name = RecentRecord;
 			path = RecentRecord;
@@ -232,6 +241,8 @@
 				236DE11DF17828CF19D62C03 /* RecentRecordSnapshot.swift */,
 				B9DCF9EC62F82DC362C8B32C /* AudioIntent.swift */,
 				890524885B15BBB6E860858E /* AudioWidget.swift */,
+				A10000000000000000000010 /* FeedingWidgetState.swift */,
+				A10000000000000000000011 /* FeedingIntents.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -388,6 +399,9 @@
 				1A5C56D535FBD0C07549C579 /* OpenRecentRecord.swift in Sources */,
 				E68C146DD1A4A99827876F57 /* AudioIntent.swift in Sources */,
 				9067BB4F122FB9C7C9BBD505 /* AudioWidget.swift in Sources */,
+				A10000000000000000000013 /* FeedingWidgetState.swift in Sources */,
+				A10000000000000000000014 /* FeedingIntents.swift in Sources */,
+				A10000000000000000000015 /* FeedingWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -401,6 +415,8 @@
 				BA9FAFD255CBBA927DBCBDF2 /* OpenRecentRecord.swift in Sources */,
 				DB484CB4301ED98F67979FD6 /* RecentRecordSnapshot.swift in Sources */,
 				E998695BAB7BE0E6025BD64E /* AudioIntent.swift in Sources */,
+				A10000000000000000000016 /* FeedingWidgetState.swift in Sources */,
+				A10000000000000000000017 /* FeedingIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

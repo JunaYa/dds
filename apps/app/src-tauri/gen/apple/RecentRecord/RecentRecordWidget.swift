@@ -171,6 +171,10 @@ struct RecordWidgets: WidgetBundle {
     var body: some Widget {
         FeedingRecordWidget()
         SleepRecordWidget()
+        NursingWidget()
+        BottleWidget()
+        PumpWidget()
+        FeedingLiveActivityWidget()
         RecentRecordWidget()
         SleepAudioWidget()
         SongsAudioWidget()

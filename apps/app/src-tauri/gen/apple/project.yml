@@ -37,9 +37,12 @@ targets:
       - RecentRecord/AudioIntent.swift
       - RecentRecord/AudioWidget.swift
       - RecentRecord/RecentRecordWidget.swift
+      - RecentRecord/FeedingWidgets.swift
+      - RecentRecord/FeedingIntents.swift
       - path: RecentRecord/PrivacyInfo.xcprivacy
         buildPhase: resources
       - ../../plugins/native-navigation/ios/Sources/RecentRecordSnapshot.swift
+      - ../../plugins/native-navigation/ios/Sources/FeedingWidgetState.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(DDS_APP_IDENTIFIER).RecentRecord
@@ -57,7 +60,9 @@ targets:
       - path: Sources
       - path: RecentRecord/OpenRecentRecord.swift
       - path: RecentRecord/AudioIntent.swift
+      - path: RecentRecord/FeedingIntents.swift
       - path: ../../plugins/native-navigation/ios/Sources/RecentRecordSnapshot.swift
+      - path: ../../plugins/native-navigation/ios/Sources/FeedingWidgetState.swift
       - path: ../../plugins/native-navigation/ios/Sources/SiriInbox.swift
       - path: Assets.xcassets
       - path: Externals

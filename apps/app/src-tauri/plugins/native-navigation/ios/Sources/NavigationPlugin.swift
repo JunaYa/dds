@@ -283,8 +283,25 @@ class NavigationPlugin: Plugin {
             if #available(iOS 17.0, *) {
                 RecentRecordSnapshot.kinds.forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
             }
+            if #available(iOS 16.2, *) { FeedingLiveActivity.sync() }
         }
         invoke.resolve()
+    }
+
+    @objc func nextFeedingAction(_ invoke: Invoke) throws {
+        if let action = try FeedingAction.nextRaw() { invoke.resolve(action) } else { invoke.resolve() }
+    }
+
+    @objc func dismissFeedingAction(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(DismissBackupOptions.self)
+        try FeedingAction.dismiss(args.id)
+        invoke.resolve()
+    }
+
+    fileprivate func feedingActionQueued() {
+        DispatchQueue.main.async {
+            self.webview?.evaluateJavaScript("window.dispatchEvent(new Event('little-days-feeding-action'))")
+        }
     }
 
     @objc func nextWidgetRequest(_ invoke: Invoke) throws {
@@ -324,6 +341,13 @@ class NavigationPlugin: Plugin {
         self.webview = webview
         NotificationCenter.default.removeObserver(self, name: .init("little-days-widget-request"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(widgetRequested), name: .init("little-days-widget-request"), object: nil)
+        // Widget extension and Live Activity intents run in other processes and signal through Darwin notifications.
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, CFNotificationName(FeedingAction.darwinNotification as CFString), nil)
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, { _, observer, _, _, _ in
+            guard let observer else { return }
+            Unmanaged<NavigationPlugin>.fromOpaque(observer).takeUnretainedValue().feedingActionQueued()
+        }, FeedingAction.darwinNotification as CFString, nil, .deliverImmediately)
         pageBackground = WebViewBackground(webview: webview)
         webview.scrollView.bounces = false
         webview.scrollView.showsVerticalScrollIndicator = false

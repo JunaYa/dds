@@ -10,11 +10,16 @@ struct RecentRecordSnapshot: Codable {
     let latest: [String: [String: Double]]
     let currentChild: String
     let locale: String
+    /// Present on builds that publish feeding widgets and the nursing Live Activity.
+    var feeding: FeedingSnapshot?
 
     static let kind = "RecentRecord"
     static let feedingKind = "RecentRecord.feed"
     static let sleepKind = "RecentRecord.sleep"
-    static let kinds = [feedingKind, sleepKind, kind]
+    static let nursingKind = "Feeding.nursing"
+    static let bottleKind = "Feeding.bottle"
+    static let pumpKind = "Feeding.pump"
+    static let kinds = [feedingKind, sleepKind, kind, nursingKind, bottleKind, pumpKind]
     static func file() throws -> URL {
         guard let bundle = Bundle.main.bundleIdentifier else { throw CocoaError(.fileNoSuchFile) }
         let suffix = ".RecentRecord"
